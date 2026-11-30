@@ -5,12 +5,19 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.5.18 (the r124 app: 1.4.11 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.5.19 (the r124 app: 1.4.12 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
 app and the tests find the client by relative path.
 
+
+
+## Combat hotkeys, low-poly gems, lowercase names (2.5.19)
+
+- Combat hotkeys, ported from Syndicate (\ panel > Combat hotkeys; `STUDIO_hotkeys` = {id: {key, on}}, all off and unset by default; setting a key switches it on; Backspace clears): Auto-Strafe (taps A/D, `STUDIO_strafe_ms`, default 1600), Fire all weapons, Quick-buy Rockets / Missiles / Space Mines / Defense Pod, Full Equip (`STUDIO_fullequip` = {"t3": [codes], "s304": [codes]}: a ship's own loadout, else its tier's), Sell all weapons, Deposit gems (again: stop; undocks when the gems reach 0), Auto Upgrade (switch `STUDIO_autoupgrade_on`, targets `STUDIO_autoupgrade` = {tier: code}, every 1.5 s when the ship tree marks it reachable, 4 s apart). Clashing switched-on keys (with Aim Assist, the big radar's key and \) turn red with a warning. Unlike Syndicate's, nothing uses game names: the sender is the game object with removeWeapon/startTransfer/pushType, its buy call is the method sending `data:{type:t}`, fire the one sending `data:{index,type}`, the weapons bar's "shoots" flag comes from its shoot method (the one checking `guided`), the ship list from the mode's types registry (standard list as a fallback). Mock (scratchpad `hktest.js`): each sends exactly its game message.
+- Low-poly gems (`STUDIO_lowgem`, default on): the Crystals class (`getModelInstance` with "colorblind" and 16711680) hands out clean cut gems instead of the noisy icosahedra: four BufferGeometry cuts (table, crown, pavilion; 5 to 8 sides), one flat-shaded Phong material in the game's (or colour-blind) gem colour, .92 opacity. Same size, spin and pick-up.
+- Lowercase names (`STUDIO_lowername`, default on): the game uppercases the typed name (`d.value.toUpperCase().substr(0,16)`). The name box shows it as typed (`text-transform:none`), the typed name is kept (`STUDIO_nick_typed`) and put back over the game's capitals, and the join message's `player_name` is swapped for it in the WS send hook, only when it equals it in capitals (the game's name check stays). Untested on the real server: if it refuses or uppercases, nothing else changes.
 
 ## When Starblast re-obfuscates its code
 

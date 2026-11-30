@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio on three.js r124 (app)
 // @namespace    syndicate
-// @version      2.5.18
+// @version      2.5.19
 // @description  The Studio client with the game on three.js r124, for the app (runs before the page; the page's own three.js is not run).
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -850,7 +850,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   };
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
-  window.__studio = { version: "2.5.18", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.5.19", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -1023,7 +1023,10 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     bigradar:   { key: "STUDIO_bigradar",  def: "1" },
     lowlatency: { key: "STUDIO_lowlatency", def: "0" },
     fastctl:    { key: "STUDIO_fastctl",   def: "0" },
-    crossover:  { key: "STUDIO_crossover", def: "1" }
+    crossover:  { key: "STUDIO_crossover", def: "1" },
+    autoupgrade:{ key: "STUDIO_autoupgrade_on", def: "0" },
+    lowgem:     { key: "STUDIO_lowgem",    def: "1" },
+    lowername:  { key: "STUDIO_lowername", def: "1" }
   };
   function espNear() { var v = LS("STUDIO_esp_range"); return v === "near"; }
   function espDist() { var v = parseFloat(LS("STUDIO_esp_dist")); return v >= 10 ? v : 100; }
@@ -1234,6 +1237,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           if (aimOn() && window.__synAimRewrite) { try { ad = window.__synAimRewrite(d, ws); } catch (e) { ad = d; } }
           return _synCtlSend(ws, ad);
         }
+        // (your name as typed, Lowercase names)
+        if (typeof d === "string" && window.__studioNameCase) { try { var nd = window.__studioNameCase(d); if (nd !== d) return Object.getPrototypeOf(ws).send.call(ws, nd); } catch (e) {} }
         return Object.getPrototypeOf(ws).send.apply(ws, arguments);
       };
       ws.addEventListener("message", function(evt) {
@@ -1750,6 +1755,318 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
     } catch (e) {}
   }, 500);
+  // ---- Combat hotkeys (Syndicate's, 2.5.19) ----
+  // Each has an on/off switch and a key (off, no key, until set in the \
+  // panel). They use the game's own actions, found by what they do and not
+  // by name (the game reshuffles its names at updates): the sender (the
+  // object with removeWeapon, startTransfer and pushType), its buy call
+  // (data {type}) and fire call (data {index, type}), the weapons bar and the
+  // weapon flag its shoot checks. The server decides what's allowed, as for
+  // the game's own buttons.
+  var HK_LIST = [
+    { id: "autostrafe", label: "Auto-Strafe (on / off)" },
+    { id: "fireall", label: "Fire all weapons" },
+    { id: "buy_rockets", label: "Quick-buy Rockets", code: 10 },
+    { id: "buy_missiles", label: "Quick-buy Missiles", code: 11 },
+    { id: "buy_mines", label: "Quick-buy Space Mines", code: 20 },
+    { id: "buy_defpod", label: "Quick-buy Defense Pod", code: 42 },
+    { id: "fullequip", label: "Full Equip (this ship's loadout)" },
+    { id: "sellall", label: "Sell all weapons" },
+    { id: "depositgems", label: "Deposit gems (again: stop)" }
+  ];
+  var HK_WEAPONS = [
+    { code: 10, price: 100, label: "Rockets" }, { code: 11, price: 250, label: "Missiles" }, { code: 12, price: 500, label: "Torpedo" },
+    { code: 20, price: 100, label: "Space Mines" }, { code: 21, price: 200, label: "Heavy Mines" },
+    { code: 40, price: 120, label: "Mining Pod" }, { code: 41, price: 120, label: "Attack Pod" }, { code: 42, price: 120, label: "Defense Pod" }
+  ];
+  var HK_WBY = {}; HK_WEAPONS.forEach(function(w) { HK_WBY[w.code] = w; });
+  // (the standard ships, for the pickers before a game gives its own list)
+  var HK_SHIPS = { 101: "Fly", 201: "Delta-Fighter", 202: "Trident", 301: "Pulse-Fighter", 302: "Side-Fighter", 303: "Shadow X-1", 304: "Y-Defender",
+    401: "Vanguard", 402: "Mercury", 403: "X-Warrior", 404: "Side-Interceptor", 405: "Pioneer", 406: "Crusader",
+    501: "U-Sniper", 502: "FuryStar", 503: "T-Warrior", 504: "Aetos", 505: "Shadow X-2", 506: "Howler", 507: "Toscain", 508: "Bat-Defender",
+    601: "Advanced-Fighter", 602: "Scorpion", 603: "Marauder", 604: "Condor", 605: "A-Speedster", 606: "Rock-Tower", 607: "H-Mercury", 608: "Barracuda", 609: "O-Defender",
+    701: "Odyssey", 702: "Shadow X-3", 703: "Bastion", 704: "Aries" };
+  var HK_C = null;
+  function hkAll() { if (HK_C) return HK_C; try { HK_C = JSON.parse(LS("STUDIO_hotkeys") || "{}") || {}; } catch (e) { HK_C = {}; } return HK_C; }
+  function hkGet(id) { var b = hkAll()[id] || {}; return { key: typeof b.key === "string" ? b.key : "", on: b.on === true }; }
+  function hkSet(id, patch) {
+    var s = hkAll(), b = s[id] || {};
+    for (var k in patch) b[k] = patch[k];
+    s[id] = b; HK_C = s;
+    try { localStorage.setItem("STUDIO_hotkeys", JSON.stringify(s)); } catch (e) {}
+  }
+  function hkKeyName(k) { return !k ? "none" : k === " " ? "SPACE" : k.length === 1 ? k.toUpperCase() : k; }
+  function hkMatch(id, e) {
+    var b = hkGet(id);
+    if (!b.on || !b.key) return false;
+    return b.key.length === 1 ? !!e.key && e.key.toLowerCase() === b.key.toLowerCase() : e.key === b.key;
+  }
+  function hkJSON(k) { try { return JSON.parse(LS(k) || "{}") || {}; } catch (e) { return {}; } }
+  function hkSave(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  // (the game's pieces, found again when the game object changes)
+  var GA = { g: null, snd: null, buy: null, fire: null, flag: undefined };
+  function gameAct() {
+    var g = getGS();
+    if (!g) return null;
+    if (GA.g !== g || !GA.snd) {
+      GA.g = g; GA.snd = null; GA.buy = GA.fire = null; GA.flag = undefined;
+      for (var k in g) { try { var v = g[k]; if (v && typeof v.removeWeapon === "function" && typeof v.startTransfer === "function" && typeof v.pushType === "function") { GA.snd = v; break; } } catch (e) {} }
+      if (GA.snd) {
+        var p = Object.getPrototypeOf(GA.snd);
+        Object.getOwnPropertyNames(p).forEach(function(n) {
+          var f; try { f = p[n]; } catch (e) { return; }
+          if (typeof f !== "function" || n === "constructor") return;
+          var s = Function.prototype.toString.call(f);
+          if (/data:\{type:\w+\}\}/.test(s)) GA.buy = n;
+          else if (/data:\{index:\w+,type:\w+\}/.test(s)) GA.fire = n;
+        });
+      }
+    }
+    return GA.snd ? GA : null;
+  }
+  function hudOf(g) {
+    var scr = g && g.display && g.display.screen;
+    if (!scr) return null;
+    for (var k in scr) { try { var v = scr[k]; if (v && typeof v.showWeaponStore === "function") return v; } catch (e) {} }
+    return null;
+  }
+  function typeReg(g) {
+    var m = g && g.mode;
+    if (!m) return null;
+    for (var k in m) { try { var v = m[k]; if (v && typeof v === "object" && v.types_by_code && Array.isArray(v.types)) return v; } catch (e) {} }
+    return null;
+  }
+  function myCode(g) { var st = getMyStatus(g); return st && typeof st.type === "number" ? st.type : null; }
+  function myLevel(g, code) {
+    var reg = typeReg(g), T = reg && code != null && reg.types_by_code[code];
+    return T && T.level > 0 ? T.level : code ? Math.floor(code / 100) : 0;
+  }
+  function shipName(code) {
+    var reg = typeReg(getGS()), T = reg && reg.types_by_code[code];
+    return T && T.name || HK_SHIPS[code] || "#" + code;
+  }
+  var hkToastBox = null;
+  function hkToast(title, sub) {
+    try {
+      if (!document.body) return;
+      if (!hkToastBox || !hkToastBox.isConnected) {
+        hkToastBox = document.createElement("div");
+        hkToastBox.style.cssText = "position:fixed;top:14px;right:14px;z-index:2147483000;display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:none";
+        document.body.appendChild(hkToastBox);
+      }
+      var d = document.createElement("div");
+      d.style.cssText = "padding:6px 12px;font:13px/1.35 Play,Verdana,sans-serif;color:#e8f1f8;background:hsla(205,27%,14%,.92);border:1px solid hsla(205,30%,55%,.7);transition:opacity .3s";
+      d.innerHTML = '<div style="font-size:10px;letter-spacing:.08em;opacity:.7;text-transform:uppercase"></div><div style="font-weight:600"></div>';
+      d.firstChild.textContent = sub; d.lastChild.textContent = title;
+      hkToastBox.appendChild(d);
+      setTimeout(function() { d.style.opacity = "0"; setTimeout(function() { d.remove(); }, 320); }, 2000);
+    } catch (e) {}
+  }
+  function noBuying(g) { var o = g && g.mode && g.mode.options; return !!(o && o.disable_weapons_purchase); }
+  function fireAll() {
+    var A = gameAct(), g = A && A.g, st = getMyStatus(g), hud = hudOf(g), wb = hud && hud.weapons_bar;
+    if (!A || !A.fire || !wb || !g.weapons || !Array.isArray(g.weapons.weapons) || st && st.guided) return;
+    if (A.flag === undefined) {
+      A.flag = null;
+      var p = Object.getPrototypeOf(wb);
+      Object.getOwnPropertyNames(p).some(function(n) {
+        var f; try { f = p[n]; } catch (e) { return false; }
+        if (typeof f !== "function") return false;
+        var s = Function.prototype.toString.call(f), m = s.indexOf("guided") >= 0 && s.match(/\]\.type\.(\w+)/);
+        if (m) { A.flag = m[1]; return true; }
+        return false;
+      });
+    }
+    g.weapons.weapons.forEach(function(w, i) {
+      if (w && w.type && (!A.flag || w.type[A.flag]) && !(wb.cooling && wb.cooling[i])) { try { A.snd[A.fire](i, w.code); } catch (e) {} }
+    });
+  }
+  // buy one weapon; `pending` counts this press's earlier buys (the credits
+  // and the bar only change when the server answers)
+  function buyOne(A, code, pending) {
+    var g = A.g, W = HK_WBY[code], lvl = myLevel(g, myCode(g));
+    if (!W || !A.buy || !g.weapons || noBuying(g)) return false;
+    var spent = 0; pending.forEach(function(c) { spent += HK_WBY[c] ? HK_WBY[c].price : 0; });
+    if (g.weapons.credits - spent < W.price || g.weapons.weapons.length + pending.length >= lvl) return false;
+    try { A.snd[A.buy](code); } catch (e) { return false; }
+    pending.push(code);
+    return true;
+  }
+  function quickBuy(code) {
+    var A = gameAct();
+    if (A && buyOne(A, code, [])) hkToast(HK_WBY[code].label, "Bought");
+  }
+  function sellAll() {
+    var A = gameAct(), g = A && A.g;
+    if (!A || !g.weapons || !Array.isArray(g.weapons.weapons)) return;
+    var n = 0;
+    for (var i = g.weapons.weapons.length - 1; i >= 0; i--) if (g.weapons.weapons[i]) { try { A.snd.removeWeapon(i); n++; } catch (e) {} }
+    hkToast(n ? "Sold " + n + " weapon" + (n === 1 ? "" : "s") : "Nothing to sell", "Sell all");
+  }
+  // Full Equip: the ship's own loadout if it has one, else its tier's
+  function loadoutFor(code) {
+    var L = hkJSON("STUDIO_fullequip"), own = L["s" + code];
+    return Array.isArray(own) && own.length ? own : Array.isArray(L["t" + Math.floor(code / 100)]) ? L["t" + Math.floor(code / 100)] : [];
+  }
+  function fullEquip() {
+    var A = gameAct(), g = A && A.g, code = myCode(g);
+    if (!A || !code || !g.weapons) return;
+    var want = loadoutFor(code);
+    if (!want.length) { hkToast("No loadout for " + shipName(code) + " (set it in the \\ panel)", "Full Equip"); return; }
+    var have = {}, bought = [];
+    g.weapons.weapons.forEach(function(w) { if (w) have[w.code] = (have[w.code] || 0) + 1; });
+    want.forEach(function(c) { if (have[c]) { have[c]--; return; } buyOne(A, c, bought); });
+    if (bought.length) hkToast(bought.map(function(c) { return HK_WBY[c].label; }).join(", "), "Full Equip");
+  }
+  var depWatch = null;
+  function stopDeposit(A) {
+    try { A.snd.endTransfer(); } catch (e) {}
+    try { if (A.g.mode && typeof A.g.mode.undock === "function") A.g.mode.undock(); } catch (e) {}
+    if (depWatch) { clearInterval(depWatch); depWatch = null; }
+  }
+  function gemsNow() { var s = _synStat[window.__synMyShipId]; return s && typeof s.crystals === "number" ? s.crystals : null; }
+  function depositGems() {
+    var A = gameAct();
+    if (!A) return;
+    if (depWatch) { stopDeposit(A); hkToast("Stopped", "Gems"); return; }
+    var n = gemsNow();
+    if (!(n > 0)) return;
+    try { A.snd.startTransfer(); } catch (e) { return; }
+    hkToast("Depositing " + n, "Gems");
+    depWatch = setInterval(function() { var c = gemsNow(); if (!(c > 0) || !inGame()) stopDeposit(A); }, 500);
+  }
+  // Auto Upgrade: to the ship set for your tier, as soon as the tree has it
+  var auNext = 0;
+  setInterval(function() {
+    try {
+      if (!featOn("autoupgrade") || !inGame() || Date.now() < auNext) return;
+      var A = gameAct(), g = A && A.g, code = myCode(g);
+      if (!A || !code) return;
+      var target = +hkJSON("STUDIO_autoupgrade")[Math.floor(code / 100)];
+      if (!target || target === code) return;
+      var hud = hudOf(g), tree = hud && hud.game_menu && hud.game_menu.ship_tree;
+      if (!tree || !Array.isArray(tree.ships) || !tree.ships.some(function(s) { return s && s.code === target && s.reachable; })) return;
+      auNext = Date.now() + 4000;
+      A.snd.pushType(target);
+      hkToast(shipName(target), "Auto Upgrade");
+    } catch (e) {}
+  }, 1500);
+  // Auto-Strafe: taps A and D in turn, each held for half the interval (at most 200 ms)
+  var strafe = null;
+  function strafeEv(type, k) { document.dispatchEvent(new KeyboardEvent(type, { key: k, code: "Key" + k.toUpperCase(), keyCode: k.toUpperCase().charCodeAt(0), which: k.toUpperCase().charCodeAt(0), bubbles: true })); }
+  function strafeMs() { var v = parseInt(LS("STUDIO_strafe_ms"), 10); return v >= 100 ? v : 1600; }
+  function toggleStrafe() {
+    if (strafe) { clearTimeout(strafe.t); strafe = null; strafeEv("keyup", "a"); strafeEv("keyup", "d"); hkToast("Off", "Auto-Strafe"); return; }
+    strafe = { side: 0, t: null };
+    hkToast("On", "Auto-Strafe");
+    (function pulse() {
+      if (!strafe) return;
+      var ms = strafeMs(), hold = Math.min(200, Math.max(30, ms * .5), ms - 20), k = strafe.side ? "a" : "d";
+      strafe.side = 1 - strafe.side;
+      if (inGame()) { strafeEv("keydown", k); setTimeout(function() { strafeEv("keyup", k); }, hold); }
+      strafe.t = setTimeout(pulse, ms);
+    })();
+  }
+  window.__studioHK = { binding: false };
+  window.addEventListener("keydown", function(e) {
+    if (!e.isTrusted || e.repeat || window.__studioHK.binding || e.ctrlKey || e.altKey || e.metaKey) return;
+    var t = e.target; if (t && (t.tagName === "INPUT" && t.type !== "checkbox" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    if (!inGame()) return;
+    try {
+      if (hkMatch("autostrafe", e)) toggleStrafe();
+      if (hkMatch("fireall", e)) fireAll();
+      HK_LIST.forEach(function(h) { if (h.code && hkMatch(h.id, e)) quickBuy(h.code); });
+      if (hkMatch("fullequip", e)) fullEquip();
+      if (hkMatch("sellall", e)) sellAll();
+      if (hkMatch("depositgems", e)) depositGems();
+    } catch (x) {}
+  }, true);
+  setInterval(function() { if (strafe && !inGame()) toggleStrafe(); }, 1000);
+
+  // ---- Low-poly gems (2.5.19, STUDIO_lowgem) ----
+  // The game's gems are a noisy icosahedron, see-through and soft. These are
+  // clean cut gems instead: a flat table on top, a ring of facets, a point
+  // underneath, flat shaded and solid, in the game's gem colour (and its
+  // colour-blind colour). Same size, spin and pick-up as the game's.
+  (function lowPolyGems() {
+    var GEO = null, MAT = null;
+    function gemGeo(T, sides, tw) {
+      var top = .53, gird = .1, bot = -1.3, rT = .65, rG = 1.25, pos = [];
+      function v(r, a, z) { return [r * Math.cos(a), r * Math.sin(a), z]; }
+      function tri(a, b, c) { pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); }
+      for (var i = 0; i < sides; i++) {
+        var a0 = i / sides * Math.PI * 2, a1 = (i + 1) / sides * Math.PI * 2, am = (a0 + a1) / 2 + tw;
+        var t0 = v(rT, a0, top), t1 = v(rT, a1, top), g0 = v(rG, a0 + tw, gird), g1 = v(rG, a1 + tw, gird), gm = v(rG * .97, am, gird);
+        tri([0, 0, top], t0, t1);            // the table
+        tri(t0, g0, gm); tri(t0, gm, t1); tri(t1, gm, g1); // the crown
+        tri(g0, [0, 0, bot], gm); tri(gm, [0, 0, bot], g1); // the pavilion
+      }
+      var G = new T.BufferGeometry();
+      (G.setAttribute || G.addAttribute).call(G, "position", new T.Float32BufferAttribute(pos, 3));
+      G.computeVertexNormals();
+      return G;
+    }
+    function ready(T) {
+      if (GEO) return true;
+      if (!T || !T.BufferGeometry || !T.Float32BufferAttribute || !T.MeshPhongMaterial) return false;
+      GEO = [gemGeo(T, 6, 0), gemGeo(T, 7, .2), gemGeo(T, 8, .1), gemGeo(T, 5, .3)];
+      MAT = new T.MeshPhongMaterial({ color: 16711680, specular: 16761024, shininess: 70, flatShading: true, transparent: true, opacity: .92, side: T.FrontSide });
+      return true;
+    }
+    var CORE3 = window.__perfCore;
+    if (!CORE3 || !CORE3.whenClass) return;
+    CORE3.whenClass(function(p) {
+      var f = p && Object.prototype.hasOwnProperty.call(p, "getModelInstance") && p.getModelInstance;
+      if (typeof f !== "function") return false;
+      var s = Function.prototype.toString.call(f);
+      return s.indexOf("colorblind") >= 0 && s.indexOf("16711680") >= 0;
+    }, function(P) {
+      var orig = P.getModelInstance;
+      P.getModelInstance = function(id) {
+        var m = orig.apply(this, arguments);
+        try {
+          if (featOn("lowgem") && m && ready(window.THREE)) {
+            if (this.material && this.material.color) MAT.color.copy(this.material.color);
+            m.geometry = GEO[(id >>> 0) % GEO.length];
+            m.material = MAT;
+          }
+        } catch (e) {}
+        return m;
+      };
+    }, 600000);
+  })();
+
+  // ---- Lowercase names (2.5.19, STUDIO_lowername) ----
+  // The game makes your name capitals before sending it. This sends it the
+  // way you typed it: the name box shows what you type, it's kept, and the
+  // join message carries it (only when it's the same name in capitals: the
+  // game's own name check still applies). Others see it as sent.
+  (function lowercaseNames() {
+    var SEL = 'input[data-translate-placeholder="Your commander name"]';
+    function box() { return document.querySelector(SEL); }
+    var css = null;
+    function typed() { return String(LS("STUDIO_nick_typed") || ""); }
+    document.addEventListener("input", function(e) {
+      if (e.target && e.target.matches && e.target.matches(SEL)) { try { localStorage.setItem("STUDIO_nick_typed", e.target.value.slice(0, 16)); } catch (x) {} }
+    }, true);
+    setInterval(function() {
+      var on = featOn("lowername"), b = box();
+      if (on && !css && document.head) { css = document.createElement("style"); css.textContent = SEL + "{text-transform:none!important}"; document.head.appendChild(css); }
+      if (css) css.disabled = !on;
+      // (the game puts back the capitals it kept: the typed name replaces them)
+      var t = typed();
+      if (on && b && t && document.activeElement !== b && b.value !== t && b.value === t.toUpperCase().substr(0, 16)) b.value = t;
+    }, 400);
+    window.__studioNameCase = function(d) {
+      if (!featOn("lowername") || typeof d !== "string" || d.indexOf('"player_name"') < 0) return d;
+      try {
+        var j = JSON.parse(d), t = typed().substr(0, 16);
+        if (j && j.data && typeof j.data.player_name === "string" && t && t !== j.data.player_name && t.toUpperCase() === j.data.player_name) { j.data.player_name = t; return JSON.stringify(j); }
+      } catch (e) {}
+      return d;
+    };
+  })();
+
   function getGS() {
     try {
       var sb = window.__SB_GAME__;
@@ -7404,6 +7721,101 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   function aimCfg() { try { return JSON.parse(LS(AIM_CFG) || "{}") || {}; } catch (e) { return {}; } }
   function aimShotsLabel() { return aimCfg().autofire === "all" ? "Any shot (no limit)" : "Biggest shot when ready"; }
   function aimKey() { return String(LS("STUDIO_aim_key") || "q").toUpperCase(); }
+  // the Combat hotkeys section: each a key and a switch, the Auto-Strafe
+  // interval, Full Equip loadouts, Auto Upgrade targets, and a warning when
+  // switched-on keys clash
+  var SEL_CSS = "font:inherit;font-size:13px;color:#fff;background:hsl(205,25%,24%);border:1px solid hsla(205,30%,55%,.7);padding:2px 4px;max-width:46%";
+  function hkShipList() {
+    var reg = typeReg(getGS()), out = [];
+    if (reg) reg.types.forEach(function(T) { if (T && T.code) out.push({ code: T.code, tier: T.level || Math.floor(T.code / 100), name: T.name || "#" + T.code }); });
+    if (!out.length) for (var c in HK_SHIPS) out.push({ code: +c, tier: Math.floor(c / 100), name: HK_SHIPS[c] });
+    return out.sort(function(a, b) { return a.code - b.code; });
+  }
+  function hkEsc(t) { return String(t).replace(/[&<>"]/g, function(c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function hkRows(row, sec) {
+    var h = sec("Combat hotkeys") + '<div class="option" style="display:block;opacity:.8;font-size:12px">Click a key to set it (Esc cancels, Backspace clears). Off and unset until you choose.</div><div class="option" data-hk-clash style="display:none;color:#ff9a8a;font-size:12px"></div>';
+    HK_LIST.forEach(function(k) {
+      var b = hkGet(k.id);
+      h += '<div class="option">' + k.label + '<span style="display:flex;gap:8px;align-items:center"><button type="button" data-hk-key="' + k.id + '">' + hkKeyName(b.key) + '</button><label class="switch"><input type="checkbox" data-hk-on="' + k.id + '"' + (b.on ? ' checked="checked"' : "") + '><div class="slider"></div></label></span></div>';
+    });
+    h += '<div class="option">Auto-Strafe interval <span data-hk-sv>' + strafeMs() + ' ms</span><input type="range" min="200" max="3000" step="50" value="' + strafeMs() + '" data-hk-strafe style="flex:0 0 40%"></div>';
+    var ships = hkShipList(), tiers = "";
+    for (var t = 1; t <= 7; t++) tiers += '<option value="t' + t + '">Every tier ' + t + " ship</option>";
+    h += '<div class="option">Full Equip loadout for<select data-fe-target style="' + SEL_CSS + '">' + tiers + ships.map(function(S) { return '<option value="s' + S.code + '">' + hkEsc(S.name) + " (T" + S.tier + ")</option>"; }).join("") + "</select></div>" +
+      '<div class="option" style="display:block"><div data-fe-chips style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px"></div><select data-fe-add style="' + SEL_CSS + ';max-width:100%"><option value="">+ add a weapon</option>' + HK_WEAPONS.map(function(w) { return '<option value="' + w.code + '">' + w.label + " (" + w.price + ")</option>"; }).join("") + "</select></div>";
+    h += row("Auto Upgrade (to the ships below, as soon as you can)", 'data-ext="autoupgrade"', featOn("autoupgrade"));
+    var au = hkJSON("STUDIO_autoupgrade");
+    for (var u = 1; u <= 6; u++) {
+      var opts = '<option value="">stay</option>' + ships.filter(function(S) { return S.tier === u + 1; }).map(function(S) { return '<option value="' + S.code + '"' + (+au[u] === S.code ? " selected" : "") + ">" + hkEsc(S.name) + "</option>"; }).join("");
+      h += '<div class="option">From tier ' + u + ' to<select data-au="' + u + '" style="' + SEL_CSS + '">' + opts + "</select></div>";
+    }
+    return h;
+  }
+  function hkBind(P) {
+    function clash() {
+      var el = P.querySelector("[data-hk-clash]"), seen = {}, dup = {};
+      function add(k, who) { if (!k) return; k = k.length === 1 ? k.toLowerCase() : k; (seen[k] = seen[k] || []).push(who); if (seen[k].length > 1) dup[k] = 1; }
+      HK_LIST.forEach(function(h) { var b = hkGet(h.id); if (b.on) add(b.key, h.label); });
+      if (featOn("aim")) add(aimKey().toLowerCase(), "Aim Assist");
+      if (featOn("bigradar")) add(String(LS("STUDIO_bigradar_key") || "e").toLowerCase(), "Big radar");
+      add("\\", "this panel");
+      var msg = Object.keys(dup).map(function(k) { return hkKeyName(k) + ": " + seen[k].join(", "); });
+      P.querySelectorAll("[data-hk-key]").forEach(function(btn) { var b = hkGet(btn.getAttribute("data-hk-key")), k = b.key && (b.key.length === 1 ? b.key.toLowerCase() : b.key); btn.style.color = b.on && k && dup[k] ? "#ff8a80" : ""; });
+      if (el) { el.style.display = msg.length ? "block" : "none"; el.textContent = msg.length ? "Same key twice: " + msg.join(" · ") : ""; }
+    }
+    P.addEventListener("change", function(e) {
+      var t = e.target, id = t && t.getAttribute && t.getAttribute("data-hk-on");
+      if (id) { hkSet(id, { on: !!t.checked }); clash(); }
+    });
+    P.querySelectorAll("[data-hk-key]").forEach(function(btn) {
+      btn.addEventListener("click", function(e) {
+        e.preventDefault();
+        var id = btn.getAttribute("data-hk-key");
+        btn.textContent = "press a key…";
+        window.__studioHK.binding = true;
+        function grab(ev) {
+          window.removeEventListener("keydown", grab, true);
+          window.__studioHK.binding = false;
+          ev.preventDefault(); ev.stopImmediatePropagation();
+          if (ev.key === "Backspace" || ev.key === "Delete") hkSet(id, { key: "" });
+          else if (ev.key !== "Escape" && ev.key !== "\\" && !/^(Shift|Control|Alt|Meta)$/.test(ev.key)) {
+            hkSet(id, { key: ev.key.length === 1 ? ev.key.toLowerCase() : ev.key });
+            // (a key just set is meant to be used)
+            if (!hkGet(id).on) { hkSet(id, { on: true }); var cb = P.querySelector('[data-hk-on="' + id + '"]'); if (cb) cb.checked = true; }
+          }
+          btn.textContent = hkKeyName(hkGet(id).key);
+          clash();
+        }
+        window.addEventListener("keydown", grab, true);
+      });
+    });
+    var sv = P.querySelector("[data-hk-strafe]"), svv = P.querySelector("[data-hk-sv]");
+    if (sv) sv.addEventListener("input", function() { try { localStorage.setItem("STUDIO_strafe_ms", sv.value); } catch (x) {} if (svv) svv.textContent = sv.value + " ms"; });
+    var ft = P.querySelector("[data-fe-target]"), fc = P.querySelector("[data-fe-chips]"), fa = P.querySelector("[data-fe-add]");
+    function feShow() {
+      if (!ft || !fc) return;
+      var L = hkJSON("STUDIO_fullequip"), list = Array.isArray(L[ft.value]) ? L[ft.value] : [];
+      var lim = ft.value.charAt(0) === "t" ? +ft.value.slice(1) : Math.floor(+ft.value.slice(1) / 100);
+      fc.innerHTML = list.length ? "" : '<span style="opacity:.6;font-size:12px">' + (ft.value.charAt(0) === "s" ? "None: this ship uses its tier's loadout" : "Empty") + "</span>";
+      list.forEach(function(c, i) {
+        var b = document.createElement("button"); b.type = "button"; b.textContent = (HK_WBY[c] ? HK_WBY[c].label : "#" + c) + " ✕"; b.title = "Remove";
+        b.addEventListener("click", function(e) { e.preventDefault(); var L2 = hkJSON("STUDIO_fullequip"); (L2[ft.value] || []).splice(i, 1); hkSave("STUDIO_fullequip", L2); feShow(); });
+        fc.appendChild(b);
+      });
+      if (fa) fa.disabled = list.length >= lim;
+      var cap = document.createElement("span"); cap.style.cssText = "opacity:.6;font-size:12px;align-self:center"; cap.textContent = list.length + " / " + lim + " slots"; fc.appendChild(cap);
+    }
+    if (ft) { ft.addEventListener("change", feShow); feShow(); }
+    if (fa) fa.addEventListener("change", function() {
+      var c = +fa.value; fa.value = "";
+      if (!c || !ft) return;
+      var L = hkJSON("STUDIO_fullequip"); (L[ft.value] = Array.isArray(L[ft.value]) ? L[ft.value] : []).push(c); hkSave("STUDIO_fullequip", L); feShow();
+    });
+    P.querySelectorAll("[data-au]").forEach(function(sel) {
+      sel.addEventListener("change", function() { var A = hkJSON("STUDIO_autoupgrade"); if (sel.value) A[sel.getAttribute("data-au")] = +sel.value; else delete A[sel.getAttribute("data-au")]; hkSave("STUDIO_autoupgrade", A); });
+    });
+    clash();
+  }
   window.__studioExt = {
     rows: function(row, sec) {
       var r = function(k, label) { return row(label, 'data-ext="' + k + '"', k === "dodge" ? aimCfg().dodge === true : featOn(k)); };
@@ -7423,11 +7835,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         r("tagzoomscale", "Ship tags grow as you zoom out") +
         r("survtimer", "Survival timer") +
         r("lbicons", "Ship icons on the leaderboard") +
+        r("lowgem", "Low-poly gems (clean cut, solid)") +
         sec("Gameplay") +
         r("fastrespawn", "Fast respawn") +
         r("lowlatency", "Low input lag, experimental (next game load; off if the HUD smears)") +
         r("fastctl", "Faster controls: steering sent up to 30×/s, not 10 (experimental)") +
         r("teamlock", "Team lock bypass (join closed teams)") +
+        r("lowername", "Lowercase name (sent as you type it)") +
         (window.__TAURI__ ? r("record", "Record matches (to Videos\\Starblast)") : "") +
         sec("GENESIS crossover") +
         r("crossover", "See GENESIS players (gold star), they see you (blue stars)") +
@@ -7444,9 +7858,11 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         r("aimfire", "Aim Assist while firing") +
         '<div class="option">Aim Assist key<button type="button" data-ext-key>' + aimKey() + "</button></div>" +
         '<div class="option">Aim Assist shoots<button type="button" data-ext-aimshots>' + aimShotsLabel() + "</button></div>" +
-        r("dodge", "Dodge Assist (steers out of enemy shots)");
+        r("dodge", "Dodge Assist (steers out of enemy shots)") +
+        hkRows(row, sec);
     },
     bind: function(P) {
+      hkBind(P);
       P.addEventListener("change", function(e) {
         var t = e.target, k = t && t.getAttribute && t.getAttribute("data-ext");
         if (!k) return;
