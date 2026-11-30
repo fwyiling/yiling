@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio on three.js r187
 // @namespace    syndicate
-// @version      2.5.19
+// @version      2.5.20
 // @description  The Studio client with the game on three.js r187 (WebGL2) in place of r85.
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -2888,7 +2888,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   };
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
-  window.__studio = { version: "2.5.19", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.5.20", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -3063,7 +3063,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     fastctl:    { key: "STUDIO_fastctl",   def: "0" },
     crossover:  { key: "STUDIO_crossover", def: "1" },
     autoupgrade:{ key: "STUDIO_autoupgrade_on", def: "0" },
-    lowgem:     { key: "STUDIO_lowgem",    def: "1" },
+    lowpoly:    { key: "STUDIO_lowpoly",   def: "1" },
     lowername:  { key: "STUDIO_lowername", def: "1" }
   };
   function espNear() { var v = LS("STUDIO_esp_range"); return v === "near"; }
@@ -3973,22 +3973,43 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     hkToast("Depositing " + n, "Gems");
     depWatch = setInterval(function() { var c = gemsNow(); if (!(c > 0) || !inGame()) stopDeposit(A); }, 500);
   }
-  // Auto Upgrade: to the ship set for your tier, as soon as the tree has it
-  var auNext = 0;
+  // Auto Upgrade: to the ship set for your tier, once your gems are full.
+  // It presses the game's own upgrade button for that ship (the panel that
+  // shows at full gems, level x level x 20; its first two buttons are the
+  // ships after yours), as a click would: the server decides, as for a click.
+  // (2.5.19 sent "ship_type", as Syndicate does: not the upgrade message.)
+  var auNext = 0, UP = { g: null, p: null };
+  function upgradePanel(g, hud) {
+    if (UP.g === g && UP.p) return UP.p;
+    UP.g = g; UP.p = null;
+    var seen = [];
+    (function walk(o, d) {
+      if (UP.p || !o || typeof o !== "object" || d > 3 || seen.indexOf(o) >= 0) return;
+      seen.push(o);
+      if (Object.prototype.hasOwnProperty.call(o, "current_ship_can_upgrade") && Array.isArray(o.buttons)) { UP.p = o; return; }
+      for (var k in o) { try { var v = o[k]; if (v && typeof v === "object" && !v.isObject3D && !(v instanceof Node)) walk(v, d + 1); } catch (e) {} }
+    })(hud, 0);
+    return UP.p;
+  }
   setInterval(function() {
     try {
       if (!featOn("autoupgrade") || !inGame() || Date.now() < auNext) return;
-      var A = gameAct(), g = A && A.g, code = myCode(g);
-      if (!A || !code) return;
+      var g = getGS(), code = myCode(g);
+      if (!g || !code) return;
       var target = +hkJSON("STUDIO_autoupgrade")[Math.floor(code / 100)];
       if (!target || target === code) return;
-      var hud = hudOf(g), tree = hud && hud.game_menu && hud.game_menu.ship_tree;
-      if (!tree || !Array.isArray(tree.ships) || !tree.ships.some(function(s) { return s && s.code === target && s.reachable; })) return;
+      var lvl = myLevel(g, code), gems = gemsNow();
+      if (!(gems >= lvl * lvl * 20)) return;
+      if (g.mode && typeof g.mode.shipCanUpgrade === "function" && g.mode.shipCanUpgrade() === false) return;
+      var P = upgradePanel(g, hudOf(g));
+      if (!P || P.visible === false) return;
+      var btn = P.buttons.slice(0, 2).filter(function(b) { return b && b.type && b.type.code === target && typeof b.buttonPressed === "function"; })[0];
+      if (!btn) return;
       auNext = Date.now() + 4000;
-      A.snd.pushType(target);
+      btn.buttonPressed();
       hkToast(shipName(target), "Auto Upgrade");
     } catch (e) {}
-  }, 1500);
+  }, 500);
   // Auto-Strafe: taps A and D in turn, each held for half the interval (at most 200 ms)
   var strafe = null;
   function strafeEv(type, k) { document.dispatchEvent(new KeyboardEvent(type, { key: k, code: "Key" + k.toUpperCase(), keyCode: k.toUpperCase().charCodeAt(0), which: k.toUpperCase().charCodeAt(0), bubbles: true })); }
@@ -4021,38 +4042,42 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   }, true);
   setInterval(function() { if (strafe && !inGame()) toggleStrafe(); }, 1000);
 
-  // ---- Low-poly gems (2.5.19, STUDIO_lowgem) ----
-  // The game's gems are a noisy icosahedron, see-through and soft. These are
-  // clean cut gems instead: a flat table on top, a ring of facets, a point
-  // underneath, flat shaded and solid, in the game's gem colour (and its
-  // colour-blind colour). Same size, spin and pick-up as the game's.
-  (function lowPolyGems() {
+  // ---- Low poly (2.5.20, STUDIO_lowpoly): fewer triangles for gems and asteroids ----
+  // Gems: the game's are a 20-triangle noisy icosahedron in a see-through
+  // Phong material (lit per pixel). These are 10-14 triangle cut gems (a
+  // point above and below a ring) in a Lambert material (lit per vertex),
+  // same colour (colour-blind too), size, spin and pick-up.
+  // Asteroids: every asteroid (the map's field and the moving ones) is one of
+  // 20 shared models of 1280 triangles. Each model gets an 80-triangle copy
+  // (the game's icosahedron at its lowest split): every corner is the full
+  // model's nearest point, with its shading, and its colours are the full
+  // model's, as the game colours it. New asteroids use it: switching takes
+  // effect as they're made.
+  (function lowPoly() {
+    var CORE3 = window.__perfCore;
+    if (!CORE3 || !CORE3.whenClass) return;
     var GEO = null, MAT = null;
     function gemGeo(T, sides, tw) {
-      var top = .53, gird = .1, bot = -1.3, rT = .65, rG = 1.25, pos = [];
-      function v(r, a, z) { return [r * Math.cos(a), r * Math.sin(a), z]; }
-      function tri(a, b, c) { pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); }
+      var top = .62, bot = -1.25, r = 1.2, pos = [];
       for (var i = 0; i < sides; i++) {
-        var a0 = i / sides * Math.PI * 2, a1 = (i + 1) / sides * Math.PI * 2, am = (a0 + a1) / 2 + tw;
-        var t0 = v(rT, a0, top), t1 = v(rT, a1, top), g0 = v(rG, a0 + tw, gird), g1 = v(rG, a1 + tw, gird), gm = v(rG * .97, am, gird);
-        tri([0, 0, top], t0, t1);            // the table
-        tri(t0, g0, gm); tri(t0, gm, t1); tri(t1, gm, g1); // the crown
-        tri(g0, [0, 0, bot], gm); tri(gm, [0, 0, bot], g1); // the pavilion
+        var a0 = i / sides * Math.PI * 2 + tw, a1 = (i + 1) / sides * Math.PI * 2 + tw;
+        var p0 = [r * Math.cos(a0), r * Math.sin(a0), 0], p1 = [r * Math.cos(a1), r * Math.sin(a1), 0];
+        pos.push(0, 0, top, p0[0], p0[1], 0, p1[0], p1[1], 0);   // the crown
+        pos.push(p0[0], p0[1], 0, 0, 0, bot, p1[0], p1[1], 0);   // the pavilion
       }
       var G = new T.BufferGeometry();
       (G.setAttribute || G.addAttribute).call(G, "position", new T.Float32BufferAttribute(pos, 3));
+      // (not indexed: each face its own normal, so facets stay flat under per-vertex light)
       G.computeVertexNormals();
       return G;
     }
-    function ready(T) {
+    function gemsReady(T) {
       if (GEO) return true;
-      if (!T || !T.BufferGeometry || !T.Float32BufferAttribute || !T.MeshPhongMaterial) return false;
-      GEO = [gemGeo(T, 6, 0), gemGeo(T, 7, .2), gemGeo(T, 8, .1), gemGeo(T, 5, .3)];
-      MAT = new T.MeshPhongMaterial({ color: 16711680, specular: 16761024, shininess: 70, flatShading: true, transparent: true, opacity: .92, side: T.FrontSide });
+      if (!T || !T.BufferGeometry || !T.Float32BufferAttribute || !T.MeshLambertMaterial) return false;
+      GEO = [gemGeo(T, 5, 0), gemGeo(T, 6, .3), gemGeo(T, 7, .1), gemGeo(T, 6, 0)];
+      MAT = new T.MeshLambertMaterial({ color: 16711680, emissive: 3342336, transparent: true, opacity: .9 });
       return true;
     }
-    var CORE3 = window.__perfCore;
-    if (!CORE3 || !CORE3.whenClass) return;
     CORE3.whenClass(function(p) {
       var f = p && Object.prototype.hasOwnProperty.call(p, "getModelInstance") && p.getModelInstance;
       if (typeof f !== "function") return false;
@@ -4063,13 +4088,74 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       P.getModelInstance = function(id) {
         var m = orig.apply(this, arguments);
         try {
-          if (featOn("lowgem") && m && ready(window.THREE)) {
+          if (featOn("lowpoly") && m && gemsReady(window.THREE)) {
             if (this.material && this.material.color) MAT.color.copy(this.material.color);
             m.geometry = GEO[(id >>> 0) % GEO.length];
             m.material = MAT;
           }
         } catch (e) {}
         return m;
+      };
+    }, 600000);
+    // the asteroids' low copy of one model
+    function dir(v) { var l = Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z) || 1; return [v.x / l, v.y / l, v.z / l]; }
+    function centre(G, f) { var a = G.vertices[f.a], b = G.vertices[f.b], c = G.vertices[f.c]; return dir({ x: a.x + b.x + c.x, y: a.y + b.y + c.y, z: a.z + b.z + c.z }); }
+    function lowFrom(hi, T) {
+      if (!hi || !hi.vertices || !hi.faces || !T || !T.IcosahedronGeometry) return null;
+      var lo = new T.IcosahedronGeometry(1, 1);
+      if (!lo.vertices || !lo.faces || lo.faces.length >= hi.faces.length) return null;
+      var HD = hi.vertices.map(dir);
+      lo.vertices.forEach(function(v) {
+        var u = dir(v), best = -2, bi = 0;
+        for (var i = 0; i < HD.length; i++) { var d = HD[i][0] * u[0] + HD[i][1] * u[1] + HD[i][2] * u[2]; if (d > best) { best = d; bi = i; } }
+        var h = hi.vertices[bi];
+        v.set(h.x, h.y, h.z);
+        // (and what the game keeps on each corner: its shading and a list, under scrambled names)
+        for (var k in h) if (k !== "x" && k !== "y" && k !== "z" && Object.prototype.hasOwnProperty.call(h, k)) v[k] = Array.isArray(h[k]) ? [] : h[k];
+      });
+      lo.computeFaceNormals();
+      lo.faces.forEach(function(f) { f.vertexNormals = [f.normal, f.normal, f.normal]; });
+      copyColours(hi, lo);
+      lo.computeBoundingSphere();
+      return lo;
+    }
+    function copyColours(hi, lo) {
+      if (!hi.faces[0] || !hi.faces[0].vertexColors || hi.faces[0].vertexColors.length < 3) return;
+      var HC = hi.faces.map(function(f) { return centre(hi, f); });
+      lo.faces.forEach(function(f) {
+        var u = centre(lo, f), best = -2, bi = 0;
+        for (var i = 0; i < HC.length; i++) { var d = HC[i][0] * u[0] + HC[i][1] * u[1] + HC[i][2] * u[2]; if (d > best) { best = d; bi = i; } }
+        f.vertexColors = hi.faces[bi].vertexColors.map(function(c) { return c.clone(); });
+      });
+      lo.colorsNeedUpdate = true;
+    }
+    CORE3.whenClass(function(p) { return typeof p.getInstance === "function" && typeof p.darkenColor === "function"; }, function(P) {
+      var gi = P.getInstance, uo = P.updateObject;
+      // (the model's geometry property, named in getInstance: new THREE.Mesh(this.<it>, ...))
+      var mk = (Function.prototype.toString.call(gi).match(/new THREE\.Mesh\(this\.(\w+)\s*,/) || [])[1];
+      if (!mk) return;
+      function use(m) {
+        if (!m || !m[mk]) return;
+        var want = featOn("lowpoly");
+        if (want && m.__lo === undefined) { m.__hi = m[mk]; try { m.__lo = lowFrom(m[mk], window.THREE) || false; } catch (e) { m.__lo = false; } }
+        var g = want && m.__lo ? m.__lo : m.__hi || m[mk];
+        if (m[mk] !== g) m[mk] = g;
+      }
+      P.getInstance = function() { try { use(this); } catch (e) {} return gi.apply(this, arguments); };
+      // (after the game colours the copy: drawn once before, it was sent to
+      // the GPU without colours, which a colour update doesn't add: sent again)
+      function resend(G) { try { delete G._bufferGeometry; G.dispose(); } catch (e) {} }
+      // the game colours its own full model (as without this), then the
+      // copy takes those colours: both always match, either way round
+      if (typeof uo === "function") P.updateObject = function() {
+        try { use(this); } catch (e) {}
+        var lo = this.__lo, hi = this.__hi;
+        if (!lo || !hi) return uo.apply(this, arguments);
+        this[mk] = hi;
+        var r;
+        try { r = uo.apply(this, arguments); }
+        finally { try { copyColours(hi, lo); resend(lo); resend(hi); } catch (e) {} this[mk] = featOn("lowpoly") ? lo : hi; }
+        return r;
       };
     }, 600000);
   })();
@@ -9781,7 +9867,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     for (var t = 1; t <= 7; t++) tiers += '<option value="t' + t + '">Every tier ' + t + " ship</option>";
     h += '<div class="option">Full Equip loadout for<select data-fe-target style="' + SEL_CSS + '">' + tiers + ships.map(function(S) { return '<option value="s' + S.code + '">' + hkEsc(S.name) + " (T" + S.tier + ")</option>"; }).join("") + "</select></div>" +
       '<div class="option" style="display:block"><div data-fe-chips style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px"></div><select data-fe-add style="' + SEL_CSS + ';max-width:100%"><option value="">+ add a weapon</option>' + HK_WEAPONS.map(function(w) { return '<option value="' + w.code + '">' + w.label + " (" + w.price + ")</option>"; }).join("") + "</select></div>";
-    h += row("Auto Upgrade (to the ships below, as soon as you can)", 'data-ext="autoupgrade"', featOn("autoupgrade"));
+    h += row("Auto Upgrade at full gems (to the ships below)", 'data-ext="autoupgrade"', featOn("autoupgrade")) +
+      '<div class="option" style="display:block;opacity:.8;font-size:12px">Pick one of the two ships the game offers after yours (its upgrade buttons); other picks are skipped.</div>';
     var au = hkJSON("STUDIO_autoupgrade");
     for (var u = 1; u <= 6; u++) {
       var opts = '<option value="">stay</option>' + ships.filter(function(S) { return S.tier === u + 1; }).map(function(S) { return '<option value="' + S.code + '"' + (+au[u] === S.code ? " selected" : "") + ">" + hkEsc(S.name) + "</option>"; }).join("");
@@ -9873,7 +9960,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         r("tagzoomscale", "Ship tags grow as you zoom out") +
         r("survtimer", "Survival timer") +
         r("lbicons", "Ship icons on the leaderboard") +
-        r("lowgem", "Low-poly gems (clean cut, solid)") +
+        r("lowpoly", "Low poly gems and asteroids (fewer triangles; new ones)") +
         sec("Gameplay") +
         r("fastrespawn", "Fast respawn") +
         r("lowlatency", "Low input lag, experimental (next game load; off if the HUD smears)") +
