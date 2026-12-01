@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio
 // @namespace    syndicate
-// @version      2.5.20
+// @version      2.5.21
 // @description  Starblast for recording: the game exactly as it looks, with less work for the GPU. Optional (in the \ panel): FOV zoom and extended view, full map radar with names, leaderboard ship icons, ESP, ship colour highlights, no stars, fast respawn, team lock bypass, Aim Assist, join a custom game by its link, Leave Game in the menu.
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -738,7 +738,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   };
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
-  window.__studio = { version: "2.5.20", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.5.21", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -929,6 +929,9 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   }
   // Aim Assist is on when either of its triggers is: the held key, or firing
   function aimOn() { return featOn("aim") || featOn("aimfire"); }
+  // (the control messages go through the aim code for the Duel Pilot as well:
+  // its moves go out that way, with Aim Assist itself off)
+  function ctlOn() { return aimOn() || !!(window.__synDuel && window.__synDuel.on); }
   function featSet(f, on) {
     FEAT_V[f] = !!on;
     try { localStorage.setItem(FEAT[f].key, on ? "1" : "0"); } catch (e) {}
@@ -1122,7 +1125,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         // Aim Assist: the heading in each control message is swapped for the solved aim
         if (typeof d === "number" || typeof d === "string" && /^\d+$/.test(d)) {
           var ad = d;
-          if (aimOn() && window.__synAimRewrite) { try { ad = window.__synAimRewrite(d, ws); } catch (e) { ad = d; } }
+          if (ctlOn() && window.__synAimRewrite) { try { ad = window.__synAimRewrite(d, ws); } catch (e) { ad = d; } }
           return _synCtlSend(ws, ad);
         }
         // (your name as typed, Lowercase names)
@@ -1660,7 +1663,9 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     { id: "buy_defpod", label: "Quick-buy Defense Pod", code: 42 },
     { id: "fullequip", label: "Full Equip (this ship's loadout)" },
     { id: "sellall", label: "Sell all weapons" },
-    { id: "depositgems", label: "Deposit gems (again: stop)" }
+    { id: "depositgems", label: "Deposit gems (again: stop)" },
+    // (its own key handler, in the Duel Pilot)
+    { id: "duelpilot", label: "Duel Pilot on / off" }
   ];
   var HK_WEAPONS = [
     { code: 10, price: 100, label: "Rockets" }, { code: 11, price: 250, label: "Missiles" }, { code: 12, price: 500, label: "Torpedo" },
@@ -2108,7 +2113,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   }
   // Aim Assist reads its hold key here (Q unless set in the \ panel)
   if (!window.__aegisGetKeybinds) window.__aegisGetKeybinds = function() {
-    return { aimassist: { key: LS("STUDIO_aim_key") || "q", on: featOn("aim") }, duelpilot: { key: "", on: false } };
+    return { aimassist: { key: LS("STUDIO_aim_key") || "q", on: featOn("aim") }, duelpilot: hkGet("duelpilot") };
   };
 
   // Fast respawn: the game's respawn wait is skipped and the respawn asked
@@ -6642,7 +6647,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         if (m && m.mass && !DU_OFFICIAL[code]) return Math.abs(m.mass - 175) < Math.abs(m.mass - 230) ? "LEGACY" : "NEW";
         return "NEW";
       }
-      function duKindName(code) { var m = duModShip(code), k = duKind(code); return (m && m.name || DU_OFFICIAL[code] && DU_OFFICIAL[code].name || "Speedster") + " (" + k + ")"; }
+      function duKindName(code) { var m = duModShip(code), k = duKind(code); return (m && m.name || DU_OFFICIAL[code] && DU_OFFICIAL[code].name || "Speedster") + " (" + (k === "NEW" ? "Revamp" : "Legacy") + ")"; }
+      DU.kindName = duKindName;
       DU.kind = duKind;
       // ---- Legacy or Revamp (the Combat Window's SPEEDSTER pick) ----
       // The pick sets which Speedster the pilot plays: its tuning, and on a
@@ -6698,7 +6704,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         function hide() { if (el) el.style.display = "none"; }
         setInterval(function() {
           try {
-            if (!document.body || !featOn("dueling") || !inGame()) return hide();
+            if (!document.body || !(featOn("dueling") || DU.on) || !inGame()) return hide();
             var mid = myId(), ms = mid != null ? _synStat[mid] : null, now = Date.now();
             if (!ms || !ms.alive) return hide();
             var mk = duKind(ms.code);
@@ -6986,7 +6992,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         d.id = "syn-duel-warn";
         d.innerHTML = '<div class="box"><div class="in"><h3>DUEL PILOT PLAYS FOR YOU</h3>' +
           'While it is on it flies, aims and fires your Speedster by itself (its controls replace yours, as the Autopilot\'s do; RCS it switches with Ctrl taps, as you would). ' +
-          'It keeps flying until you switch it off: ' + (key ? "press " + key + ", or " : "") + 'use the Combat window or the side panel (your mouse and keys don\'t take over).' +
+          'It keeps flying until you switch it off: ' + (key ? "press " + key + ", or " : "") + 'switch it off in the \\ panel (Combat > Duel Pilot) (your mouse and keys don\'t take over).' +
           '<div class="bt"><button class="no">CANCEL</button><button class="go">TURN ON</button></div></div></div>';
         document.body.appendChild(d);
         d.querySelector(".no").onclick = function() { d.remove(); DU.changed && DU.changed(); };
@@ -6998,7 +7004,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         var b = document.getElementById("syn-duel-ban");
         if (!b) { b = document.createElement("div"); b.id = "syn-duel-ban"; document.body.appendChild(b); }
         var kb = window.__aegisGetKeybinds && window.__aegisGetKeybinds().duelpilot, key = kb && kb.on && kb.key ? kb.key.toUpperCase() : null;
-        b.textContent = on ? "▲ DUEL PILOT ON · IT PLAYS FOR YOU" + (key ? " · " + key + " = OFF" : " · SWITCH IT OFF IN THE SIDE PANEL") : "DUEL PILOT OFF · THE SHIP IS YOURS";
+        b.textContent = on ? "▲ DUEL PILOT ON · IT PLAYS FOR YOU" + (key ? " · " + key + " = OFF" : " · \\ PANEL TO SWITCH OFF") : "DUEL PILOT OFF · THE SHIP IS YOURS";
         b.style.borderColor = b.style.color = on ? "#ffb066" : "#c6c1ff";
         b.style.opacity = "1"; b.style.display = "block";
         clearTimeout(banT);
@@ -7033,7 +7039,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         if (pf && (pf.fps < 40 || pf.wps != null && pf.wps < 18)) h += '<div class="row"><span class="k">SLOW</span><span style="color:#ffb27a">game at ' + pf.fps + ' fps · ' + pf.wps + ' controls/s: keep this window visible, efficiency mode off</span></div>';
         var ef = Math.max(0, Math.min(1, inf.E / inf.cap)), ff = Math.max(0, Math.min(1, inf.fE / (I.foe.genMax || inf.cap))), cm = I.shot.cost / inf.cap;
         h += '<div class="row"><span class="k">VS</span><span>' + esc2(duName(DU.foe) || "#" + DU.foe) + (DU.pick ? "" : " · auto") + "</span></div>";
-        h += '<div class="row"><span class="k">MATCH</span><span>' + esc2(inf.myTag) + (inf.foeTag !== inf.myTag ? " vs " + esc2(inf.foeTag) : " mirror") + " → " + inf.style + "</span></div>";
+        var rv = function(t) { return esc2(String(t).replace(/\bNEW\b/, "REVAMP")); };
+        h += '<div class="row"><span class="k">MATCH</span><span>' + rv(inf.myTag) + (inf.foeTag !== inf.myTag ? " vs " + rv(inf.foeTag) : " mirror") + " → " + inf.style + "</span></div>";
         h += '<div class="row"><span class="k">ENERGY</span><span>' + Math.round(inf.E) + " / " + Math.round(inf.cap) + ' · them ' + (inf.fEx ? "" : "~") + Math.round(inf.fE) + (inf.fEx ? "" : " est") +
           '<div class="bar"><i style="width:' + (ef * 100).toFixed(0) + '%"></i><b style="left:' + (cm * 100).toFixed(0) + '%"></b></div><div class="bar"><i style="width:' + (ff * 100).toFixed(0) + '%;background:#ff84a8"></i><b style="left:' + (Math.min(1, I.shot.cost / (I.foe.genMax || inf.cap)) * 100).toFixed(0) + '%"></b></div></span></div>';
         h += '<div class="row"><span class="k">GEMS</span><span>' + (inf.gemLead >= 0 ? "+" : "") + inf.gemLead + " (" + I.me.crystals + " v " + I.foe.crystals + ")" + (inf.pool ? " · pool " + inf.pool.n : "") + "</span></div>";
@@ -7076,7 +7083,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       // controls back when done.
       function pump(ev) {
         // (switched off in the \ panel: the controls go back to the game's own)
-        if (!aimOn()) {
+        if (!ctlOn()) {
           if (A.sentWord != null) { var uw0 = A.flags != null && A.userDeg != null ? userWord() : statusWord(); if (uw0 != null) rawSend(uw0); }
           A.sentWord = null; A.flags = null; A.userDeg = null; A.keyHeld = false; A.lock = null; A.engaged = false; DG.plan = null; KB.plan = null;
           return;
@@ -7726,7 +7733,46 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     }
     return h;
   }
+  // the Duel Pilot (Syndicate's): flies, aims and fires your ship in a 1v1
+  // duel; on, its opponent (auto: the nearest enemy), its readout
+  function duRows(row) {
+    var D = window.__synDuel;
+    if (!D) return "";
+    return row("Duel Pilot (plays your duel for you; built for Speedster duels)", "data-du-on", D.on) +
+      '<div class="option">Duel opponent<select data-du-pick style="' + SEL_CSS + '"></select></div>' +
+      '<div class="option">Speedster<select data-du-kind style="' + SEL_CSS + '">' + [["AUTO", "Auto (the one you're in)"], ["NEW", "Revamp (A-Speedster)"], ["LEGACY", "Legacy"]].map(function(o) { return '<option value="' + o[0] + '"' + (duKindPick() === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></div>" +
+      '<div class="option" style="display:block;font-size:12px;opacity:.85" data-du-ship></div>' +
+      row("Duel Pilot readout on screen", "data-du-ro", D.readout);
+  }
+  function duKindPick() { var v = LS("AEGIS_duel_kind"); return v === "NEW" || v === "LEGACY" ? v : "AUTO"; }
+  function duBind(P) {
+    var D = window.__synDuel, on = P.querySelector("[data-du-on]"), pk = P.querySelector("[data-du-pick]"), ro = P.querySelector("[data-du-ro]");
+    if (!D || !on) return;
+    function fill() {
+      if (!pk || !pk.isConnected) return;
+      var list = D.players ? D.players() : [], cur = D.pick || "", h = '<option value="">Auto (nearest enemy)</option>', has = !cur;
+      list.forEach(function(p) { if (p.name === cur) has = true; h += '<option value="' + hkEsc(p.name) + '"' + (p.name === cur ? " selected" : "") + ">" + hkEsc(p.name) + (p.live ? p.d != null ? " · " + p.d : "" : " · not in play") + "</option>"; });
+      if (!has) h += '<option value="' + hkEsc(cur) + '" selected>' + hkEsc(cur) + " · not here</option>";
+      if (document.activeElement !== pk) pk.innerHTML = h;
+      // (the ship you're in, as the pilot sees it)
+      var sh = P.querySelector("[data-du-ship]");
+      if (sh) {
+        var me = _synStat[window.__synMyShipId], k = me && D.kind ? D.kind(me.code) : null, pkd = duKindPick();
+        sh.textContent = !me ? "Your ship: not in a match" : k ? "Your ship: " + D.kindName(me.code) + (pkd !== "AUTO" && pkd !== k ? " · it will press the mod's Legacy / Revamp switch to change to the " + (pkd === "NEW" ? "Revamp" : "Legacy") : "") : "Your ship: not a duel Speedster (" + shipName(me.code) + "): the pilot waits";
+      }
+    }
+    fill();
+    (function again() { if (!pk || !pk.isConnected) return; fill(); setTimeout(again, 1500); })();
+    // (its switch follows it: the first time, it asks before it takes over)
+    D.changed = function() { if (on.isConnected) on.checked = !!D.on; if (ro && ro.isConnected) ro.checked = !!D.readout; };
+    on.addEventListener("change", function() { D.set(on.checked); on.checked = !!D.on; });
+    if (pk) pk.addEventListener("change", function() { D.setPick(pk.value); });
+    var kd = P.querySelector("[data-du-kind]");
+    if (kd) kd.addEventListener("change", function() { try { if (kd.value === "AUTO") localStorage.removeItem("AEGIS_duel_kind"); else localStorage.setItem("AEGIS_duel_kind", kd.value); } catch (x) {} fill(); });
+    if (ro) ro.addEventListener("change", function() { D.setReadout(ro.checked); });
+  }
   function hkBind(P) {
+    duBind(P);
     function clash() {
       var el = P.querySelector("[data-hk-clash]"), seen = {}, dup = {};
       function add(k, who) { if (!k) return; k = k.length === 1 ? k.toLowerCase() : k; (seen[k] = seen[k] || []).push(who); if (seen[k].length > 1) dup[k] = 1; }
@@ -7834,6 +7880,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         '<div class="option">Aim Assist key<button type="button" data-ext-key>' + aimKey() + "</button></div>" +
         '<div class="option">Aim Assist shoots<button type="button" data-ext-aimshots>' + aimShotsLabel() + "</button></div>" +
         r("dodge", "Dodge Assist (steers out of enemy shots)") +
+        duRows(row) +
         hkRows(row, sec);
     },
     bind: function(P) {
