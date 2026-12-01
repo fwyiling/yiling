@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio on three.js r187 (app)
 // @namespace    syndicate
-// @version      2.5.23
+// @version      2.5.24
 // @description  The Studio client with the game on three.js r187, for the app (runs before the page; the page's own three.js is not run).
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -7051,7 +7051,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   };
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
-  window.__studio = { version: "2.5.23", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.5.24", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -7987,13 +7987,25 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   (function marksPanel() {
     var box = null;
     function close() { if (box) { box.remove(); box = null; } }
+    // who's in the match: every id on the radar (it lists all players) or
+    // seen up close lately; each name from what we've learned or the game's
+    // own list, and for one still unknown the game is asked (its own lookup
+    // retries every 2 s): the list fills in as names arrive
+    var pending = 0;
     function players() {
-      var me = window.__synMyShipId, seen = {}, out = [];
-      for (var id in _aegisNames) {
-        var nm = _aegisNames[id], st = _synStat[id];
-        if (+id === me || !nm || !st) continue;
+      var me = window.__synMyShipId, now = Date.now(), ids = {}, seen = {}, out = [], g = getGS();
+      var GN = g && g.names && Array.isArray(g.names.names) ? g.names.names : null, id;
+      for (id in _aegisShips) { var a = _aegisShips[id]; if (a && now - a.ts < 15000) ids[id] = 1; }
+      for (id in _synStat) { var st0 = _synStat[id]; if (st0 && now - st0.ts < 15000) ids[id] = 1; }
+      pending = 0;
+      for (id in ids) {
+        if (+id === me) continue;
+        var nm = _aegisNames[id] || GN && typeof GN[id] === "string" && GN[id] || "";
+        nm = String(nm).replace(/^\s+|\s+$/g, "");
+        if (!nm) { pending++; try { requestName(+id); if (g && g.names && typeof g.names.get === "function") g.names.get(+id); } catch (e) {} continue; }
         var k = markKey(nm); if (seen[k]) continue; seen[k] = 1;
-        out.push({ name: String(nm).replace(/^\s+|\s+$/g, ""), here: true, live: !!st.alive });
+        var st = _synStat[id];
+        out.push({ name: nm, here: true, live: !st || !!st.alive });
       }
       out.sort(function(a, b) { return a.name.localeCompare(b.name); });
       var M = marks(), gone = [];
@@ -8008,8 +8020,10 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     function render() {
       if (!box) return;
       var list = players(), body = box.querySelector(".modalbody");
-      body.innerHTML = '<div class="sbs-hint">[ or Esc to close · green on the radar and their gem bar: ally · red: enemy</div>' +
-        (list.length ? list.map(row).join("") : '<div class="option" style="opacity:.7">No players yet: join a match.</div>');
+      var html = '<div class="sbs-hint">[ or Esc to close · green on the radar and their gem bar: ally · red: enemy</div>' +
+        (list.length ? list.map(row).join("") : pending ? "" : '<div class="option" style="opacity:.7">' + (inGame() ? "Looking for players…" : "No players yet: join a match.") + "</div>") +
+        (pending ? '<div class="option" style="opacity:.6;font-size:13px">Getting ' + pending + " more name" + (pending === 1 ? "" : "s") + "…</div>" : "");
+      if (body.__html !== html) { body.__html = html; body.innerHTML = html; }
     }
     function open() {
       if (box) { close(); return; }
@@ -8029,7 +8043,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       box.addEventListener("keydown", function(e) { e.stopPropagation(); });
       document.body.appendChild(box);
       render();
-      (function again() { if (!box) return; if (!box.matches(":hover")) render(); setTimeout(again, 2000); })();
+      (function again() { if (!box) return; var empty = !box.querySelector("[data-mk-name]"); if (!box.matches(":hover") || pending || empty) render(); setTimeout(again, pending || empty ? 500 : 2000); })();
     }
     window.addEventListener("keydown", function(e) {
       if (!e.isTrusted || e.repeat || e.ctrlKey || e.altKey || e.metaKey || window.__studioHK && window.__studioHK.binding) return;
