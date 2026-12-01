@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio on three.js r187 (app)
 // @namespace    syndicate
-// @version      2.5.21
+// @version      2.5.22
 // @description  The Studio client with the game on three.js r187, for the app (runs before the page; the page's own three.js is not run).
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -7051,7 +7051,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   };
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
-  window.__studio = { version: "2.5.21", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.5.22", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -13005,12 +13005,12 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         function show(txt, sub) {
           if (!el) {
             el = document.createElement("div"); el.id = "syn-duel-id";
-            el.style.cssText = "position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:9990;pointer-events:none;font-family:'JetBrains Mono',monospace;" +
-              "padding:5px 12px 6px;background:rgba(12,15,15,.86);border:1px solid #474551;color:#e2e2e2;text-align:center;line-height:1.35;" +
-              "clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px)";
+            el.style.cssText = "position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:9990;pointer-events:none;font-family:Play,Verdana,sans-serif;" +
+              "padding:5px 14px 6px;background:linear-gradient(160deg,hsla(205,27%,18%,.92),hsla(205,30%,12%,.92));border-left:3px solid hsla(205,30%,45%,.55);border-right:3px solid hsla(205,30%,45%,.55);color:#fff;text-align:center;line-height:1.35;" +
+              "box-shadow:0 0 14px rgba(0,0,0,.55)";
             document.body.appendChild(el);
           }
-          var h = '<div style="font-size:10.5px;font-weight:700;letter-spacing:.12em">' + txt + '</div>' + (sub ? '<div style="font-size:9px;letter-spacing:.1em;color:#928f9c">' + sub + "</div>" : "");
+          var h = '<div style="font-size:13px;letter-spacing:.06em">' + txt + '</div>' + (sub ? '<div style="font-size:11px;letter-spacing:.04em;color:hsl(205,35%,70%)">' + sub + "</div>" : "");
           if (h !== last) { last = h; el.innerHTML = h; }
           el.style.display = "block";
         }
@@ -13023,7 +13023,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             var mk = duKind(ms.code);
             if (!mk) return hide();
             var fs = duFoe(ms, now), fk = fs ? duKind(fs.code) : null;
-            var col = function(k) { return k === "LEGACY" ? "#ffb066" : "#c6c1ff"; };
+            var col = function(k) { return k === "LEGACY" ? "hsl(48,100%,62%)" : "hsl(200,80%,72%)"; };
             var txt = 'YOU <span style="color:' + col(mk) + '">' + duKindName(ms.code).toUpperCase() + "</span>" +
               (fs ? ' &nbsp;VS&nbsp; <span style="color:' + col(fk) + '">' + (fk ? duKindName(fs.code) : (duModShip(fs.code) || {}).name || "#" + fs.code).toUpperCase() + "</span>" : "");
             var sub = !fs ? "no opponent in view" : !fk ? "they are not in a duel Speedster" : mk === fk ? "mirror match" + (duName(fs.id) ? " · " + duName(fs.id) : "") :
@@ -13279,23 +13279,25 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       };
       DU.toggle = function() { DU.set(!DU.on); };
       DU.setReadout = function(v) { DU.readout = !!v; duSave(); DU.changed && DU.changed(); };
-      var DU_CSS = "#syn-duel-ro{position:fixed;left:14px;top:252px;z-index:9991;pointer-events:none;width:300px;padding:1px;background:#474551;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);display:none;font-family:'JetBrains Mono',monospace}" +
-        "#syn-duel-ro .in{background:rgba(12,15,15,.9);clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);padding:8px 10px 9px}" +
-        "#syn-duel-ro .hd{display:flex;align-items:center;justify-content:space-between;font-size:9.5px;font-weight:700;letter-spacing:.16em;color:#c8c4d3;margin-bottom:6px}" +
-        "#syn-duel-ro .tk{display:inline-block;width:7px;height:7px;background:#c6c1ff;clip-path:polygon(50% 0,100% 100%,0 100%);margin-right:7px}" +
-        "#syn-duel-ro .st{font-size:10px;letter-spacing:.14em;padding:2px 7px;border:1px solid #474551;color:#c6c1ff;background:#0c0f0f}" +
-        "#syn-duel-ro .st.hot{color:#2a2279;background:#c6c1ff;border-color:#c6c1ff}#syn-duel-ro .st.warn{color:#2a2279;background:#ffb066;border-color:#ffb066}#syn-duel-ro .st.dim{color:#928f9c}" +
-        "#syn-duel-ro .row{display:grid;grid-template-columns:62px 1fr;gap:6px;font-size:10px;line-height:1.55;color:#e2e2e2}" +
-        "#syn-duel-ro .k{color:#928f9c;letter-spacing:.12em;font-size:8.5px;font-weight:700;padding-top:1px}" +
-        "#syn-duel-ro .bar{position:relative;height:4px;background:#2a2930;margin:5px 0 2px}#syn-duel-ro .bar i{position:absolute;left:0;top:0;bottom:0;background:#c6c1ff}#syn-duel-ro .bar b{position:absolute;top:-2px;width:2px;height:8px;background:#ffb066}" +
-        "#syn-duel-ro .why{margin-top:5px;padding-top:5px;border-top:1px solid #2f2e36;font-size:9.5px;color:#c8c4d3;line-height:1.45}" +
-        "#syn-duel-warn{position:fixed;inset:0;z-index:2147483000;background:rgba(5,6,8,.62);display:flex;align-items:center;justify-content:center}" +
-        "#syn-duel-warn .box{width:420px;max-width:calc(100vw - 32px);padding:1px;background:#ffb066;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}" +
-        "#syn-duel-warn .in{background:#0c0f0f;padding:16px 18px;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);font-family:'JetBrains Mono',monospace;color:#e2e2e2;font-size:11px;line-height:1.6}" +
-        "#syn-duel-warn h3{margin:0 0 8px;font-size:12px;letter-spacing:.18em;color:#ffb066}#syn-duel-warn .bt{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}" +
-        "#syn-duel-warn button{font-family:inherit;font-size:10px;font-weight:700;letter-spacing:.14em;padding:7px 14px;border:1px solid #474551;background:#15181a;color:#c8c4d3;cursor:pointer}" +
-        "#syn-duel-warn button.go{background:#c6c1ff;color:#2a2279;border-color:#c6c1ff}" +
-        "#syn-duel-ban{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:9992;pointer-events:none;font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:700;letter-spacing:.12em;padding:7px 14px;background:rgba(12,15,15,.92);border:1px solid #ffb066;color:#ffb066;transition:opacity .4s}";
+      // (in Studio's style: the \ panel's blue, Play, square, gold for warnings)
+      var DU_BG = "linear-gradient(160deg,hsla(205,27%,18%,.94),hsla(205,30%,12%,.94))", DU_EDGE = "3px solid hsla(205,30%,45%,.55)", DU_MUTE = "hsl(205,35%,70%)", DU_GOLD = "hsl(48,100%,62%)";
+      var DU_CSS = "#syn-duel-ro{position:fixed;left:14px;top:252px;z-index:9991;pointer-events:none;width:300px;display:none;font-family:Play,Verdana,sans-serif;color:#fff;background:" + DU_BG + ";border-left:" + DU_EDGE + ";border-right:" + DU_EDGE + ";box-shadow:0 0 18px rgba(0,0,0,.6);text-shadow:0 0 6px hsla(200,100%,70%,.25)}" +
+        "#syn-duel-ro .in{padding:8px 11px 9px}" +
+        "#syn-duel-ro .hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:" + DU_MUTE + ";margin:-8px -11px 7px;padding:6px 11px;background:hsl(205,25%,21%);border-bottom:3px solid hsl(205,30%,45%)}" +
+        "#syn-duel-ro .tk{display:none}" +
+        "#syn-duel-ro .st{font-size:11px;letter-spacing:.1em;padding:1px 7px;border:1px solid hsla(205,30%,55%,.7);color:#fff;background:hsl(205,25%,24%);text-shadow:none}" +
+        "#syn-duel-ro .st.hot{background:hsl(205,30%,45%);border-color:hsl(205,30%,55%)}#syn-duel-ro .st.warn{color:#1a1405;background:" + DU_GOLD + ";border-color:" + DU_GOLD + "}#syn-duel-ro .st.dim{color:" + DU_MUTE + ";background:transparent}" +
+        "#syn-duel-ro .row{display:grid;grid-template-columns:62px 1fr;gap:6px;font-size:12px;line-height:1.5;color:#fff}" +
+        "#syn-duel-ro .k{color:" + DU_MUTE + ";letter-spacing:.1em;font-size:10px;padding-top:2px;text-transform:uppercase}" +
+        "#syn-duel-ro .bar{position:relative;height:4px;background:hsla(205,30%,45%,.3);margin:5px 0 2px}#syn-duel-ro .bar i{position:absolute;left:0;top:0;bottom:0;background:hsl(200,80%,70%)}#syn-duel-ro .bar b{position:absolute;top:-2px;width:2px;height:8px;background:" + DU_GOLD + "}" +
+        "#syn-duel-ro .why{margin-top:6px;padding-top:5px;border-top:1px solid hsla(205,30%,45%,.45);font-size:11px;color:" + DU_MUTE + ";line-height:1.45}" +
+        "#syn-duel-warn{position:fixed;inset:0;z-index:2147483647;background:rgba(3,8,12,.6);display:flex;align-items:center;justify-content:center}" +
+        "#syn-duel-warn .box{width:440px;max-width:calc(100vw - 32px);background:" + DU_BG + ";border-left:" + DU_EDGE + ";border-right:" + DU_EDGE + ";box-shadow:0 0 30px rgba(0,0,0,.7)}" +
+        "#syn-duel-warn .in{padding:0 22px 16px;font-family:Play,Verdana,sans-serif;color:#fff;font-size:14px;line-height:1.55}" +
+        "#syn-duel-warn h3{margin:0 -22px 12px;padding:10px 22px;font-size:20px;font-weight:normal;letter-spacing:.02em;background:hsl(205,25%,21%);border-bottom:5px solid hsl(205,30%,45%);color:" + DU_GOLD + "}#syn-duel-warn .bt{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}" +
+        "#syn-duel-warn button{font-family:inherit;font-size:14px;padding:4px 14px;border:1px solid hsla(205,30%,55%,.7);background:hsl(205,25%,24%);color:#fff;cursor:pointer}#syn-duel-warn button:hover{background:hsl(205,28%,30%)}" +
+        "#syn-duel-warn button.go{background:hsl(205,30%,45%);border-color:hsl(205,30%,55%)}" +
+        "#syn-duel-ban{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:2147483647;pointer-events:none;font-family:Play,Verdana,sans-serif;font-size:14px;letter-spacing:.04em;padding:7px 16px;background:" + DU_BG + ";border:1px solid;color:#fff;transition:opacity .45s;display:none}";
       function duStyle() { if (document.getElementById("syn-duel-css")) return; var st = document.createElement("style"); st.id = "syn-duel-css"; st.textContent = DU_CSS; (document.head || document.documentElement).appendChild(st); }
       function duConfirm() {
         duStyle();
@@ -13318,7 +13320,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         if (!b) { b = document.createElement("div"); b.id = "syn-duel-ban"; document.body.appendChild(b); }
         var kb = window.__aegisGetKeybinds && window.__aegisGetKeybinds().duelpilot, key = kb && kb.on && kb.key ? kb.key.toUpperCase() : null;
         b.textContent = on ? "▲ DUEL PILOT ON · IT PLAYS FOR YOU" + (key ? " · " + key + " = OFF" : " · \\ PANEL TO SWITCH OFF") : "DUEL PILOT OFF · THE SHIP IS YOURS";
-        b.style.borderColor = b.style.color = on ? "#ffb066" : "#c6c1ff";
+        b.style.borderColor = b.style.color = on ? "hsl(48,100%,62%)" : "hsl(205,35%,70%)";
         b.style.opacity = "1"; b.style.display = "block";
         clearTimeout(banT);
         banT = setTimeout(function() { b.style.opacity = "0"; setTimeout(function() { b.style.display = "none"; }, 450); }, on ? 4000 : 1800);
@@ -13349,13 +13351,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         var inf = o.info, cls = o.state === "PRESS" || o.state === "KNOCKBACK" || o.state === "BUMP" || o.state === "BUMPSHOT" || o.state === "CLAIM" || o.state === "CUT" || o.state === "SPILL" ? "hot" : o.state === "RETREAT" || o.state === "DODGE" || o.state === "EVADE" || o.state === "BRACE" || o.state === "SPACE" ? "warn" : "";
         h += '<span class="st ' + cls + '">' + o.state + "</span></div>";
         var pf = window.__synPace && window.__synPace();
-        if (pf && (pf.fps < 40 || pf.wps != null && pf.wps < 18)) h += '<div class="row"><span class="k">SLOW</span><span style="color:#ffb27a">game at ' + pf.fps + ' fps · ' + pf.wps + ' controls/s: keep this window visible, efficiency mode off</span></div>';
+        if (pf && (pf.fps < 40 || pf.wps != null && pf.wps < 18)) h += '<div class="row"><span class="k">SLOW</span><span style="color:hsl(48,100%,62%)">game at ' + pf.fps + ' fps · ' + pf.wps + ' controls/s: keep this window visible, efficiency mode off</span></div>';
         var ef = Math.max(0, Math.min(1, inf.E / inf.cap)), ff = Math.max(0, Math.min(1, inf.fE / (I.foe.genMax || inf.cap))), cm = I.shot.cost / inf.cap;
         h += '<div class="row"><span class="k">VS</span><span>' + esc2(duName(DU.foe) || "#" + DU.foe) + (DU.pick ? "" : " · auto") + "</span></div>";
         var rv = function(t) { return esc2(String(t).replace(/\bNEW\b/, "REVAMP")); };
         h += '<div class="row"><span class="k">MATCH</span><span>' + rv(inf.myTag) + (inf.foeTag !== inf.myTag ? " vs " + rv(inf.foeTag) : " mirror") + " → " + inf.style + "</span></div>";
         h += '<div class="row"><span class="k">ENERGY</span><span>' + Math.round(inf.E) + " / " + Math.round(inf.cap) + ' · them ' + (inf.fEx ? "" : "~") + Math.round(inf.fE) + (inf.fEx ? "" : " est") +
-          '<div class="bar"><i style="width:' + (ef * 100).toFixed(0) + '%"></i><b style="left:' + (cm * 100).toFixed(0) + '%"></b></div><div class="bar"><i style="width:' + (ff * 100).toFixed(0) + '%;background:#ff84a8"></i><b style="left:' + (Math.min(1, I.shot.cost / (I.foe.genMax || inf.cap)) * 100).toFixed(0) + '%"></b></div></span></div>';
+          '<div class="bar"><i style="width:' + (ef * 100).toFixed(0) + '%"></i><b style="left:' + (cm * 100).toFixed(0) + '%"></b></div><div class="bar"><i style="width:' + (ff * 100).toFixed(0) + '%;background:hsl(0,80%,72%)"></i><b style="left:' + (Math.min(1, I.shot.cost / (I.foe.genMax || inf.cap)) * 100).toFixed(0) + '%"></b></div></span></div>';
         h += '<div class="row"><span class="k">GEMS</span><span>' + (inf.gemLead >= 0 ? "+" : "") + inf.gemLead + " (" + I.me.crystals + " v " + I.foe.crystals + ")" + (inf.pool ? " · pool " + inf.pool.n : "") + "</span></div>";
         h += '<div class="row"><span class="k">RANGE</span><span>' + Math.round(inf.dist) + " · hit " + Math.round(inf.pHit * 100) + "%" + (inf.imminent ? " · THEIR SHOT IS DUE" : "") + "</span></div>";
         h += '<div class="row"><span class="k">STUN</span><span>you ' + Math.round(inf.stun) + "t · them " + Math.round(inf.fstun) + "t</span></div>";
