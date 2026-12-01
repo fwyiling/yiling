@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio on three.js r187 (app)
 // @namespace    syndicate
-// @version      2.5.22
+// @version      2.5.23
 // @description  The Studio client with the game on three.js r187, for the app (runs before the page; the page's own three.js is not run).
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -7051,7 +7051,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   };
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
-  window.__studio = { version: "2.5.22", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.5.23", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -7135,6 +7135,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     P + " button{font:inherit;font-size:14px;color:#fff;text-shadow:inherit;background:hsl(205,25%,24%);border:1px solid hsla(205,30%,55%,.7);border-radius:0;padding:3px 12px;cursor:pointer}" + P + " button:hover{background:hsl(205,28%,30%)}",
     P + " input[type=range]{accent-color:hsl(205,30%,55%)}"
   ].join(""); })(".studio-modal.studio-sb");
+  window.__studioSbCss = SB_CSS;
   function panel() {
     if (PANEL) { PANEL.remove(); PANEL = null; return; }
     var st = CORE.settings();
@@ -7227,7 +7228,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     crossover:  { key: "STUDIO_crossover", def: "1" },
     autoupgrade:{ key: "STUDIO_autoupgrade_on", def: "0" },
     lowpoly:    { key: "STUDIO_lowpoly",   def: "1" },
-    lowername:  { key: "STUDIO_lowername", def: "1" }
+    lowername:  { key: "STUDIO_lowername", def: "1" },
+    selftag:    { key: "STUDIO_selftag",   def: "1" }
   };
   function espNear() { var v = LS("STUDIO_esp_range"); return v === "near"; }
   function espDist() { var v = parseFloat(LS("STUDIO_esp_dist")); return v >= 10 ? v : 100; }
@@ -7724,7 +7726,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         D.x += wrapD(x - D.x, half) * e2; D.y += wrapD(y - D.y, half) * e2; D.seen = now;
         var px = cx + wrapD(D.x - mx, half) * k, py = cy - wrapD(D.y - my2, half) * k;
         var hue = _aegisHueOf[id];
-        items.push({ id: id, px: px, py: py, code: code, col: typeof hue === "number" ? "hsl(" + Math.round(hue) + ",100%,65%)" : "#e8eef5" });
+        var mk2 = markOfId(id);
+        items.push({ id: id, px: px, py: py, code: code, col: mk2 ? MARK_COL[mk2] : typeof hue === "number" ? "hsl(" + Math.round(hue) + ",100%,65%)" : "#e8eef5" });
       }
       // the dots, then the names round them (the dots count as taken space)
       items.forEach(function(it) {
@@ -7959,6 +7962,84 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
     } catch (e) {}
   }, 500);
+  // ---- Ally / enemy marks ([ panel, 2.5.23) ----
+  // Mark players ally or enemy, by name (kept across matches: ids are reused,
+  // names are not). A marked player's name is green or red on the game's
+  // radar (shown even with radar names off: then only marked and GENESIS
+  // players) and on the big radar, and their ship tag's gem bar takes the
+  // colour. [ opens the list: everyone in the match, then marked players
+  // who aren't here.
+  var MARK_KEY = "STUDIO_marks", MARK_C = null;
+  var MARK_COL = { ally: "hsl(130,80%,58%)", enemy: "hsl(0,95%,62%)" }, MARK_BAR = { ally: "hsla(130,85%,55%,.9)", enemy: "hsla(0,100%,55%,.95)" };
+  function markKey(n) { return String(n || "").replace(/^\s+|\s+$/g, "").toLowerCase(); }
+  function marks() { if (MARK_C) return MARK_C; try { MARK_C = JSON.parse(LS(MARK_KEY) || "{}") || {}; } catch (e) { MARK_C = {}; } return MARK_C; }
+  function markOf(name) { var k = markKey(name), m = k && marks()[k]; return m && (m.s === "ally" || m.s === "enemy") ? m.s : null; }
+  function markOfId(id) { return id != null && _aegisNames[id] ? markOf(_aegisNames[id]) : null; }
+  function markSet(name, side) {
+    var k = markKey(name); if (!k) return;
+    var M = marks();
+    if (side === "ally" || side === "enemy") M[k] = { s: side, n: String(name).replace(/^\s+|\s+$/g, "") }; else delete M[k];
+    MARK_C = M; try { localStorage.setItem(MARK_KEY, JSON.stringify(M)); } catch (e) {}
+  }
+  function anyMarks() { for (var k in marks()) return true; return false; }
+  window.__aegisSideForPlayer = markOf;
+  window.__studioMarks = { of: markOf, ofId: markOfId, set: markSet, any: anyMarks, col: MARK_COL };
+  (function marksPanel() {
+    var box = null;
+    function close() { if (box) { box.remove(); box = null; } }
+    function players() {
+      var me = window.__synMyShipId, seen = {}, out = [];
+      for (var id in _aegisNames) {
+        var nm = _aegisNames[id], st = _synStat[id];
+        if (+id === me || !nm || !st) continue;
+        var k = markKey(nm); if (seen[k]) continue; seen[k] = 1;
+        out.push({ name: String(nm).replace(/^\s+|\s+$/g, ""), here: true, live: !!st.alive });
+      }
+      out.sort(function(a, b) { return a.name.localeCompare(b.name); });
+      var M = marks(), gone = [];
+      for (var k2 in M) if (!seen[k2]) gone.push({ name: M[k2].n || k2, here: false });
+      gone.sort(function(a, b) { return a.name.localeCompare(b.name); });
+      return out.concat(gone);
+    }
+    function row(p) {
+      var m = markOf(p.name), b = function(side, label) { return '<button type="button" data-mk="' + side + '" style="min-width:64px;' + (m === side || !m && side === "" ? "background:" + (side === "ally" ? "hsl(130,45%,30%)" : side === "enemy" ? "hsl(0,55%,35%)" : "hsl(205,30%,45%)") + ";border-color:#fff" : "") + '">' + label + "</button>"; };
+      return '<div class="option" data-mk-name="' + hkEsc(p.name) + '"><span style="color:' + (m ? MARK_COL[m] : "#fff") + '">' + hkEsc(p.name) + (p.here ? "" : ' <span style="opacity:.55;font-size:12px">(not in this match)</span>') + '</span><span style="display:flex;gap:6px">' + b("ally", "Ally") + b("", "None") + b("enemy", "Enemy") + "</span></div>";
+    }
+    function render() {
+      if (!box) return;
+      var list = players(), body = box.querySelector(".modalbody");
+      body.innerHTML = '<div class="sbs-hint">[ or Esc to close · green on the radar and their gem bar: ally · red: enemy</div>' +
+        (list.length ? list.map(row).join("") : '<div class="option" style="opacity:.7">No players yet: join a match.</div>');
+    }
+    function open() {
+      if (box) { close(); return; }
+      if (!document.getElementById("studio-modal-sb") && window.__studioSbCss) { var css = document.createElement("style"); css.id = "studio-modal-sb"; css.textContent = window.__studioSbCss; (document.head || document.documentElement).appendChild(css); }
+      box = document.createElement("div");
+      box.className = "studio-modal studio-sb";
+      box.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;z-index:2147483647;width:min(520px,94vw);max-height:86vh;overflow:auto;padding:0;display:block;box-sizing:border-box";
+      box.innerHTML = '<div class="modaltitle"><span>Allies &amp; enemies</span><span class="sbs-x" title="Close ([ or Esc)">&#x2715;</span></div><div class="modalbody"></div>';
+      box.addEventListener("click", function(e) {
+        var t = e.target;
+        if (t.closest && t.closest(".sbs-x")) { close(); return; }
+        var b = t.closest && t.closest("[data-mk]"), r = b && b.closest("[data-mk-name]");
+        if (!b || !r) return;
+        markSet(r.getAttribute("data-mk-name"), b.getAttribute("data-mk"));
+        render();
+      });
+      box.addEventListener("keydown", function(e) { e.stopPropagation(); });
+      document.body.appendChild(box);
+      render();
+      (function again() { if (!box) return; if (!box.matches(":hover")) render(); setTimeout(again, 2000); })();
+    }
+    window.addEventListener("keydown", function(e) {
+      if (!e.isTrusted || e.repeat || e.ctrlKey || e.altKey || e.metaKey || window.__studioHK && window.__studioHK.binding) return;
+      var t = e.target; if (t && (t.tagName === "INPUT" && t.type !== "checkbox" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (e.key === "[") { e.preventDefault(); e.stopPropagation(); open(); }
+      else if (e.key === "Escape" && box) { e.stopPropagation(); close(); }
+    }, true);
+    window.__studioMarks.open = open;
+  })();
+
   // ---- Combat hotkeys (Syndicate's, 2.5.19) ----
   // Each has an on/off switch and a key (off, no key, until set in the \
   // panel). They use the game's own actions, found by what they do and not
@@ -10329,6 +10410,12 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           c.fillStyle = fs;
         };
       }
+      // a marked player's gem bar (the game's .85 bar, light red) in their colour
+      var GEM_N = (function() { try { var x = document.createElement("canvas").getContext("2d"); x.fillStyle = "hsla(0,100%,75%,.75)"; return x.fillStyle; } catch (e) { return null; } })();
+      function sideBar(c, col) {
+        var inner = c.fillRect;
+        return function() { if (GEM_N && c.fillStyle === GEM_N) c.fillStyle = col; return inner.apply(c, arguments); };
+      }
       function heart(c, x, y, r) {
         c.beginPath();
         c.moveTo(x, y + r * 1.3);
@@ -10336,17 +10423,20 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         c.bezierCurveTo(x + r * .9, y - r * 1.9, x + r * 2.2, y - r * .2, x, y + r * 1.3);
         c.fill();
       }
+      var SELF = { t: null, par: null, id: null, nm: null }; window.__studioSelfTag = SELF;
+      function tagMesh(t) { for (var q in t) { try { var v = t[q]; if (v && v.isMesh && v.material && v.material.map === t.texture) return v; } catch (e) {} } return null; }
       CORE.whenClass(function(p) { return !!find(p); }, function(P) {
         seen = new WeakSet();
         var k = find(P);
         if (!k) return;
         var draw = P[k.draw], upd = P[k.upd];
         P[k.draw] = function() {
-          var info = this.__sbE, gen = this.__sbGen, cv = this.canvas, c = null, r;
-          if ((info || gen) && !this.anonymous && cv) try {
+          var info = this.__sbE, gen = this.__sbGen, side = this.__sbSide, cv = this.canvas, c = null, r;
+          if ((info || gen || side) && !this.anonymous && cv) try {
             c = cv.getContext("2d");
             if (info) { info.full = cv.width - 2 * cv.width / 32; c.fillRect = bars(c, cv.height, info); }
             if (gen) c.fillText = genName(c, this.name, cv.height);
+            if (side) c.fillRect = sideBar(c, MARK_BAR[side]);
           } catch (e) { c = null; }
           try { r = draw.apply(this, arguments); }
           finally { if (c) try { delete c.fillRect; delete c.fillText; } catch (e) {} }
@@ -10390,6 +10480,11 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             // (a GENESIS player, by the crossover: redrawn when that changes)
             var XO = window.__studioCrossover, gen = !!(st && XO && !(md && md.anonymous_ships) && XO.isGenesis(st.id));
             if (gen !== !!this.__sbGen) { this.__sbGen = gen; this.shield = -1; }
+            // (an ally / enemy mark: redrawn when that changes)
+            var side = st && !mine && !(md && md.anonymous_ships) ? markOfId(st.id) : null;
+            if (side !== (this.__sbSide || null)) { this.__sbSide = side; this.shield = -1; }
+            // (the group the tags are drawn in, for your own)
+            if (!this.__self) { var tm = tagMesh(this); if (tm && tm.parent) SELF.par = tm.parent; }
           } catch (e) {}
           var r = upd.apply(this, arguments);
           try {
@@ -10401,6 +10496,32 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           } catch (e) {}
           return r;
         };
+        // Your own ship tag (2.5.23, STUDIO_selftag): the game draws none for
+        // your ship. One of its own tags, placed over your ship right before
+        // each world draw (as it places the others: 2 above the hull), filled
+        // in by its own update; hidden when dead, guided or anonymous.
+        CORE.onRender(function(scene, cam, I) {
+          try {
+            if (!I || !I.world) return;
+            var T = SELF.t, g = featOn("selftag") && inGame() ? getGS() : null, st = g && getMyStatus(g), pl = st && _myKey && g[_myKey];
+            if (!pl || !pl.instance || !pl.type || g.mode && g.mode.anonymous_ships) { if (T && T.__m) T.__m.visible = false; return; }
+            var id = st.id != null ? st.id : window.__synMyShipId;
+            if (id == null) return;
+            if (!T) {
+              T = new P.constructor(typeof st.hue === "number" ? st.hue : 0);
+              T.__self = true; T.__m = tagMesh(T);
+              if (!T.__m) return;
+              SELF.t = T;
+            }
+            var par = SELF.par || scene;
+            if (T.__m.parent !== par) par.add(T.__m);
+            // (the name looked up once per id: the game asks the server for a missing one)
+            if (SELF.id !== id || !SELF.nm) { var nm = g.names && g.names.get(id); if (!nm) return; SELF.id = id; SELF.nm = nm; }
+            P[k.upd].call(T, g, SELF.nm, st, pl.instance);
+            T.__m.position.set(st.x, st.y - 2 - (+pl.type.radius || 3), 1);
+            T.__m.visible = !!st.alive && !st.guided;
+          } catch (e) {}
+        });
       }, 600000);
     })();
     // Survival timer: the time until Survival starts (when joining closes,
@@ -10989,12 +11110,9 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
       function update() {
         var now = Date.now(), me = own(), user = active(), forced = !user && A.forceLock != null ? A.forceLock : null, act = user || forced != null;
-        A.aim = null; A.shot = null; A.fire = false; A.lastSolve = null; A.forced = forced != null; A.tlpDeg = null;
+        A.aim = null; A.shot = null; A.fire = false; A.lastSolve = null; A.forced = forced != null;
         if (user) A.graceUntil = now + 400;
-        // (True Laser Path steps in whenever no lock is in play, firing or
-        // not, so the nose is already right when the first shot goes)
-        function tlp() { try { if (me && forced == null) tlpAim(me, now); } catch (e) { A.tlpDeg = null; } }
-        if (!me || A.userDeg == null && forced == null || (!act && now > A.graceUntil)) { A.lock = null; A.cand = null; A.engaged = false; tlp(); return; }
+        if (!me || A.userDeg == null && forced == null || (!act && now > A.graceUntil)) { A.lock = null; A.cand = null; A.engaged = false; return; }
         var S = gunSpeed(now), k = A.kN ? A.k : 1, R = reach(bigSpeed()), list = enemies(me), byId = {};
         list.forEach(function(e) { byId[e.s.id] = e; });
         var L = null;
@@ -11039,7 +11157,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           }
         }
         A.engaged = act && A.lock != null;
-        if (!L) { tlp(); return; }
+        if (!L) return;
         // the shot: the lock, or while it is out of reach any enemy in reach
         var r = shotAt(me, L.s, S, k, true), shot = L;
         if (r && !r.hit && C.others) {
@@ -11090,52 +11208,6 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         }
         A.fire = fireWanted(r.hit && aligned, now);
         A.lastSolve = { target: shot.s.id, lock: A.lock, deg: r.deg, hit: r.hit, t: r.t, ix: r.x, iy: r.y, px: r.p.x, py: r.p.y, ox: r.o.x, oy: r.o.y, S: S, k: k, model: r.model, aligned: aligned, w: me.w, fw: A.gun.n >= 2 ? A.gun.fwd : 0 };
-      }
-      // ---- True Laser Path ----
-      // With lag the server fires from where your ship really is (ahead of the
-      // ship you see, moving), so a bolt aimed by the mouse from the drawn ship
-      // flies a parallel line beside the point you aimed at. With no lock in
-      // play the point you aim at is taken from the screen: along your aim
-      // from the ship you see, as far out as the cursor (within the bolt's
-      // reach). The heading is solved as the Aim Assist solves a shot: from
-      // your ship as the server will have it when the command lands, with its
-      // velocity (the bolt takes a share) and the gun's spot, so the real bolt
-      // passes through that point. Spinning, the aim leads by how far the
-      // mouse turns before the command lands, so the nose keeps up.
-      function tlpAim(me, now) {
-        A.tlpWhy = "off";
-        if ((localStorage.getItem("AEGIS_truelaser") || "0") !== "1" || A.userDeg == null || !me.s || !inGame()) { A.tlpW = 0; A.tlpPrev = null; return; }
-        var tn = performance.now();
-        if (A.tlpPrev == null) { A.tlpPrev = A.userDeg; A.tlpPrevT = tn; A.tlpW = 0; }
-        else if (A.userDeg !== A.tlpPrev) {
-          // (turn rate from the aim's own changes; still for 90 ms = not spinning)
-          var wv = sdiff(A.userDeg, A.tlpPrev) / (Math.max(8, tn - A.tlpPrevT) / 1000);
-          A.tlpW = (A.tlpW || 0) * .4 + wv * .6; A.tlpPrev = A.userDeg; A.tlpPrevT = tn;
-        } else if (tn - A.tlpPrevT > 90) A.tlpW = 0;
-        var lead = Math.abs(A.tlpW) > 40 ? Math.max(-30, Math.min(30, A.tlpW * (ping() / 2 + 17) / 1000)) : 0, aDeg = A.userDeg + lead;
-        A.tlpWhy = "no view";
-        var gs = getGS(), vs = gs && getMyStatus(gs), cam = getActiveCamera();
-        if (!vs || typeof vs.x !== "number" || !cam) return;
-        var p0 = worldToScreenPx(cam, vs.x, vs.y, gs), p1 = worldToScreenPx(cam, vs.x + 10, vs.y, gs);
-        if (!p0 || !p1) return;
-        var ppu = Math.hypot(p1.x - p0.x, p1.y - p0.y) / 10; if (!(ppu > .01)) return;
-        var S = gunSpeed(now), k = A.kN ? A.k : 1, R = reach(bigSpeed());
-        var D = Math.max(12, Math.min(R * .95, Math.hypot(drag.real.x - p0.x, drag.real.y - p0.y) / ppu));
-        var a = aDeg * Math.PI / 180, tx = vs.x + Math.cos(a) * D, ty = vs.y + Math.sin(a) * D, deg = aDeg;
-        if (Math.hypot(wrap(me.x - vs.x), wrap(me.y - vs.y)) >= .15 || Math.hypot(me.v.x, me.v.y) >= .02) {
-          var q = stateOf(me.x + wrap(tx - me.x), me.y + wrap(ty - me.y), 0, 0), o = { x: me.x, y: me.y };
-          var r = solve(o, me.v, copyQ(q), 0, S, k);
-          if (r) {
-            var fw = A.gun.n >= 2 ? A.gun.fwd : 0;
-            if (fw > .3) { o = { x: me.x + Math.cos(r.deg * Math.PI / 180) * fw, y: me.y + Math.sin(r.deg * Math.PI / 180) * fw }; r = solve(o, me.v, copyQ(q), 0, S, k) || r; }
-            if (Math.abs(sdiff(r.deg, aDeg)) <= 20) deg = r.deg;
-          }
-        }
-        var dd = sdiff(deg, A.userDeg);
-        if (Math.abs(dd) < .5) { A.tlpWhy = "on line"; return; }
-        A.tlpDeg = ((Math.round(deg) % 360) + 360) % 360;
-        A.tlpFix = { dd: dd, lead: lead, D: D, at: now };
-        A.tlpWhy = "fixing";
       }
       var AIM_CAREFUL = { 402: .6 };
       // Energy the next full volley needs (the biggest gun with the rest).
@@ -11190,7 +11262,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       function baseWord() {
         var pw = pilotWord();
         if (pw == null) { var dw = duelWord(); if (dw != null) return dw; }
-        if (pw == null) return A.engaged && A.aim != null ? compose() : A.tlpDeg != null && A.flags != null ? A.flags + A.tlpDeg : null;
+        if (pw == null) return A.engaged && A.aim != null ? compose() : null;
         if (A.engaged && A.aim != null && A.lastSolve && A.lastSolve.hit) return (pw - pw % 4096 - (pw & 8192)) + (A.fire ? 8192 : 0) + A.aim;
         return pw;
       }
@@ -13421,7 +13493,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           A.sentWord = null;
           return;
         }
-        if (w !== A.sentWord && (ev || A.tlpDeg != null || t - A.sentAt > 24) || t - A.sentAt > 400) {
+        if (w !== A.sentWord && (ev || t - A.sentAt > 24) || t - A.sentAt > 400) {
           A.sentWord = w; A.sentAt = t;
           rawSend(w);
         }
@@ -13878,6 +13950,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         return out;
       }
       function sideCol(id) {
+        var mk = markOfId(id);
+        if (mk) return MARK_COL[mk];
         if (C.team && typeof _aegisHueOf[id] === "number") return "hsl(" + Math.round(_aegisHueOf[id]) + ",100%,65%)";
         try {
           var side = _aegisNames[id] && window.__aegisSideForPlayer && window.__aegisSideForPlayer(_aegisNames[id]);
@@ -13913,7 +13987,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         requestAnimationFrame(frame);
         var now = Date.now(), fdt = lastFrame ? Math.min(.1, (now - lastFrame) / 1000) : .016; lastFrame = now;
         // (GENESIS players' names show even with the names off: only theirs)
-        var XO = window.__studioCrossover, all = featOn("radarzoom") && featOn("radarnames"), genOnly = !all && !!(XO && XO.any());
+        var XO = window.__studioCrossover, all = featOn("radarzoom") && featOn("radarnames"), genOnly = !all && !!(XO && XO.any() || anyMarks());
         var on = (all || genOnly) && inGame();
         if (!on) { if (wrap) hideAll(); C.ok = false; return; }
         try {
@@ -13949,7 +14023,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               var dc = dots[di], did = dc.id;
               if (String(did) === String(myS.id)) continue;
               var dgen = !!(XO && XO.isGenesis(did));
-              if (genOnly && !dgen) continue;
+              if (genOnly && !dgen && !markOfId(did)) continue;
               seen[did] = true;
               requestName(did);
               var dsx = xf.left + (C.cx + dc.x * (S / 2)) * xf.sx, dsy = xf.top + (C.cy - dc.y * (S / 2)) * xf.sy;
@@ -13959,7 +14033,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           } else for (var id in _aegisShips) {
             if (String(id) === String(myS.id)) continue;
             var gen = !!(XO && XO.isGenesis(id));
-            if (genOnly && !gen) continue;
+            if (genOnly && !gen && !markOfId(id)) continue;
             var s = _aegisShips[id];
             if (now - s.ts > SHIP_TTL) continue;
             if (s.zeroSince != null && now - s.zeroSince > BOT_ZERO_TTL) continue;
@@ -14169,6 +14243,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         r("teamhl", "Team highlight (allies green, enemies yellow)") +
         r("tagextra", "Ship tags: energy bar and lives left") +
         r("tagzoomscale", "Ship tags grow as you zoom out") +
+        r("selftag", "Your own ship tag above your ship") +
         r("survtimer", "Survival timer") +
         r("lbicons", "Ship icons on the leaderboard") +
         r("lowpoly", "Low poly gems and asteroids (fewer triangles; new ones)") +
@@ -14183,6 +14258,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         r("crossover", "See GENESIS players (gold star), they see you (blue stars)") +
         '<div class="option" style="display:block;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;opacity:.9" data-ext-xstat>…</div>' +
         '<div class="option">Crossover key<input type="password" autocomplete="off" spellcheck="false" placeholder="built in" value="' + (LS("STUDIO_crossover_key") ? "••••••••" : "") + '" data-ext-xkey style="flex:0 0 46%"></div>' +
+        '<div class="option">Allies &amp; enemies ([ opens the list)<button type="button" data-ext-marks>Open</button></div>' +
         sec("Radar") +
         r("radarzoom", "Full map radar") +
         r("radarnames", "Player names (with full map radar)") +
@@ -14211,6 +14287,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         }
         featSet(k, !!t.checked);
       });
+      var mkb = P.querySelector("[data-ext-marks]");
+      if (mkb) mkb.addEventListener("click", function(e) { e.preventDefault(); if (window.__studioMarks && window.__studioMarks.open) window.__studioMarks.open(); });
       var xs = P.querySelector("[data-ext-xstat]");
       if (xs) (function upd() {
         if (!xs.isConnected) return;

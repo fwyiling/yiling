@@ -5,7 +5,7 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.5.22 (the r124 app: 1.4.15 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.5.23 (the r124 app: 1.4.16 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
@@ -24,6 +24,13 @@ app and the tests find the client by relative path.
 ## Duel Pilot in the panel (2.5.21)
 
 Syndicate's Duel Pilot (DuelCore and its pilot, ported earlier with the aim code) had no way on in Studio: it read Syndicate's keybinds (Studio's stub answered "no key") and its moves only went out while Aim Assist was on (the socket hook and the pump were gated on `aimOn()`). Now: `ctlOn()` = Aim Assist or the Duel Pilot on gates both; the \ panel's Combat section has its switch (`[data-du-on]`, `__synDuel.set`, the warning first time, the switch follows `DU.changed`), the opponent (`DU.setPick`, Auto = nearest enemy; the list refreshed every 1.5 s), the Speedster (`AEGIS_duel_kind`: Auto = the one you're in, Revamp = A-Speedster "NEW", Legacy; a forced pick presses the dueling mod's own Legacy/Revamp switch, `asLegacy`, up to 3 times), a line saying which Speedster you're in (by the mod's ship names, else codes 605/613, else mass), and its readout switch. Its key is a Combat hotkey (`duelpilot`, through `__aegisGetKeybinds`). Styles stay automatic, as in Syndicate: DuelCore's matchup from both ships' real specs (DUEL / BRAWL / SKIRMISH / ROAM / AGILE / ANCHOR) plus its adaptation to the opponent; the Revamp's own tuning when in the Revamp. Names shown as players say them: "Revamp" for NEW (readout MATCH, the panel, the YOU vs THEM chip, which now also shows while the pilot is on: Studio has no Dueling Mode switch). 2.5.22: its readout, warning, banner and YOU vs THEM chip are in Studio's style (the \\ panel's blue gradient and side edges, Play, square, gold for warnings; Revamp light blue, Legacy gold), and the warning and banner sit above the \\ panel (they were under it: switching it on from the panel hid the warning). Mock (scratchpad `duelpanel.js`, own ship forced to 605: the mock never sends the player's own type): panel switch → warning → on, KNOCKBACK against the nearest, "REVAMP mirror → DUEL", controls reach the server (as binary in the mock), its key turns it off.
+
+
+## Allies & enemies, own ship tag; True Laser Path removed (2.5.23)
+
+- Allies & enemies (`[` opens it, or the \ panel's button; `STUDIO_marks` = {lowercased name: {s: "ally"|"enemy", n: name}}, by name since ids are reused): every player in the match with Ally / None / Enemy, then marked players not here. A mark colours their name on the game's radar (green `hsl(130,80%,58%)` / red `hsl(0,95%,62%)`, ahead of team colours; marked players' names show even with radar names off, as GENESIS ones do) and on the big radar, and their ship tag's gem bar (the game's `hsla(0,100%,75%,.75)` bar, recoloured in the tag draw by a fillRect wrapper over Tag Extras' own; the tag redraws when the mark changes). `window.__aegisSideForPlayer` answers from the marks. The panel uses the \ panel's look (`window.__studioSbCss`).
+- Own ship tag (`STUDIO_selftag`, default on): the game draws none for your ship. One of its own NameTags (`new P.constructor(hue)` from the tag class the hook already finds), its mesh added to the group the others are in (seen in the tag update), placed before each world draw (`CORE.onRender`) at your ship, 2 under the hull as the game places the others, and filled by the tag's update (`g.names.get(id)` once per id: an unknown id makes the game ask the server). Hidden dead, guided or anonymous. The mock never sends your own status: the test forces it.
+- True Laser Path removed at the user's ask (it only ran with Syndicate's `AEGIS_truelaser`, which Studio never set).
 
 ## When Starblast re-obfuscates its code
 
