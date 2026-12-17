@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio on three.js r187 (app)
 // @namespace    syndicate
-// @version      2.5.32
+// @version      2.5.33
 // @description  The Studio client with the game on three.js r187, for the app (runs before the page; the page's own three.js is not run).
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -7051,7 +7051,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   };
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
-  window.__studio = { version: "2.5.32", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.5.33", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -8124,6 +8124,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       "Updates and help in the Discord: discord.gg/fg3uJX46xX"
     ];
     var C = "#00ff41", M = "#00a83a", Y = "#7dff9a", DK = "#000000", DIM = "rgba(0,255,65,.55)";
+    var GRN = "grayscale(1) sepia(1) hue-rotate(75deg) saturate(3.2) brightness(1.02)";
     var CUT = "polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)", CUT2 = "polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px)";
     var MONO = "'Share Tech Mono','JetBrains Mono',Consolas,'Courier New',monospace", HEAD = "Orbitron,'Share Tech Mono',Consolas,monospace";
     var SCAN = "repeating-linear-gradient(0deg,rgba(0,255,65,.045) 0 1px,transparent 1px 3px)", GRID = "linear-gradient(rgba(0,255,65,.06) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(90deg,rgba(0,255,65,.06) 1px,transparent 1px) 0 0/22px 22px";
@@ -8187,7 +8188,18 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       "body.yc-home .followtools a.big.gold{border-color:rgba(0,255,65,.75)!important;box-shadow:inset 3px 0 0 " + Y + "!important}",
       "body.yc-home .bottom-left .community{border-radius:0!important;background:" + SCAN + ",rgba(0,0,0,.85)!important;border:1px solid rgba(0,255,65,.4)!important;clip-path:" + CUT2 + ";font-family:" + MONO + "!important}",
       "body.yc-home .bottom-left .community[data-translate-base=music]{display:none!important}",
-      "body.yc-home .bottom-left .community a{border-radius:0!important}"
+      "body.yc-home .bottom-left .community a{border-radius:0!important}",
+      // the game's icons (its glyph font and its pictures alike) in the theme's green
+      "body.yc-home .bottom-left .community a,body.yc-home .social,body.yc-home .followtools a.big i,body.yc-home .followtools a.big .ecplogo,body.yc-home #prevMode,body.yc-home #nextMode{filter:" + GRN + "}",
+      "body.yc-home .followtools a.big,body.yc-home .followtools a.big span,body.yc-home .bottom-left .community a{color:#7dff9a!important;text-shadow:0 0 6px rgba(0,255,65,.45)!important}",
+      // the game's own windows (ECP, leaderboard, modding, its settings): the
+      // theme's frame, and what's inside in green
+      "body.yc-theme .modal{background:" + SCAN + ",#000!important;border:1px solid rgba(0,255,65,.7)!important;border-radius:0!important;box-shadow:0 0 0 1px #000,0 0 24px rgba(0,255,65,.3)!important;clip-path:" + CUT + "}",
+      "body.yc-theme .modal .header{background:rgba(0,255,65,.08)!important;border-bottom:1px solid rgba(0,255,65,.4)!important}",
+      "body.yc-theme .modal .modaltitle{font-family:" + HEAD + "!important;letter-spacing:.12em;color:#c8ffd4!important;text-shadow:0 0 10px rgba(0,255,65,.6)!important}",
+      "body.yc-theme .modal .close-modal{color:#00ff41!important;text-shadow:0 0 8px rgba(0,255,65,.7)!important}",
+      "body.yc-theme .modal .modalbody,body.yc-theme .modal .header img,body.yc-theme .modal .header i,body.yc-theme .modal .header canvas,body.yc-theme .modal .header .fa{filter:" + GRN + "}",
+      "body.yc-theme .modal .modalbody,body.yc-theme .modal .modalbody *:not(.fa):not(.sbg):not([class*=' fa-']):not([class*=' sbg-']){font-family:" + MONO + "!important}"
     ].join("");
     var DC_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.25a18.27 18.27 0 0 0-5.48 0 12.64 12.64 0 0 0-.62-1.25.08.08 0 0 0-.08-.04 19.74 19.74 0 0 0-4.88 1.52.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.22-2a.08.08 0 0 0-.04-.11 13.1 13.1 0 0 1-1.87-.89.08.08 0 0 1 0-.13l.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08 0l.37.3a.08.08 0 0 1 0 .12c-.6.35-1.22.65-1.87.89a.08.08 0 0 0-.04.11c.36.7.77 1.37 1.22 2a.08.08 0 0 0 .08.03 19.84 19.84 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.67-3.55-13.66a.06.06 0 0 0-.03-.03zM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42zm7.97 0c-1.18 0-2.15-1.08-2.15-2.42 0-1.33.95-2.42 2.15-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.95 2.42-2.16 2.42z"/></svg>';
     var BG_KEY = "STUDIO_home_bg";
@@ -8282,6 +8294,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         // (the home screen: the name box and PLAY showing)
         var pl = document.getElementById("player"), home = on && !!pl && !pl.classList.contains("hide") && !!pl.offsetParent;
         document.body.classList.toggle("yc-home", home);
+        document.body.classList.toggle("yc-theme", on);
         if (on && !css) { css = document.createElement("style"); css.id = "yc-home-css"; css.textContent = CSS; (document.head || document.documentElement).appendChild(css); }
         if (css) css.disabled = !on;
         if (home && (!card || !card.isConnected || !bg || !bg.isConnected)) build();
