@@ -3,6 +3,7 @@
   "private": true,
   "description": "Build tools: three.js builds for tools/build-r124.js, build-r159.js, build-modern.js",
   "devDependencies": {
+    "acorn": "^8.19.2",
     "esbuild": "^0.28.2",
     "three": "0.124.0",
     "three-r125": "npm:three@^0.125.0",

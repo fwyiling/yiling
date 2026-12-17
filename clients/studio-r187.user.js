@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio on three.js r187
 // @namespace    syndicate
-// @version      2.5.24
+// @version      2.5.25
 // @description  The Studio client with the game on three.js r187 (WebGL2) in place of r85.
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -2888,7 +2888,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   };
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
-  window.__studio = { version: "2.5.24", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.5.25", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -2950,47 +2950,158 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   // belongs to the lobby, hidden in a match): the game's switches, set
   // through its settings as its menu does, then the Studio ones
   var PANEL = null;
-  // (in the look of the game's own Settings window: a header bar with the
-  // title and a close cross over a light rule, a slate body, plain rows,
-  // and the game's square switches: grey with the knob left when off, dark
-  // with it right when on. Its own styles, so the game's don't reach it)
-  var SB_CSS = (function(P) { return [
-    P + "{background:linear-gradient(160deg,hsl(205,27%,18%),hsl(205,30%,12%));border-left:3px solid hsla(205,30%,45%,.55);border-right:3px solid hsla(205,30%,45%,.55);border-radius:0;box-shadow:0 0 30px rgba(0,0,0,.7);color:#fff;font-family:Play,Verdana,sans-serif;text-shadow:0 0 6px hsla(200,100%,70%,.55);scrollbar-width:thin;scrollbar-color:hsl(205,30%,45%) transparent}",
-    P + "::-webkit-scrollbar{width:6px}" + P + "::-webkit-scrollbar-thumb{background:hsl(205,30%,45%)}" + P + "::-webkit-scrollbar-track{background:transparent}",
-    P + " .modaltitle{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;margin:0;padding:10px 22px 10px 26px;font-size:24px;font-weight:normal;letter-spacing:.02em;text-align:left;background:hsl(205,25%,21%);border-bottom:5px solid hsl(205,30%,45%)}",
-    P + " .sbs-x{cursor:pointer;font-size:22px;line-height:1;padding:2px 4px;opacity:.9}" + P + " .sbs-x:hover{opacity:1;text-shadow:0 0 8px hsla(200,100%,80%,.9)}",
-    P + " .modalbody{padding:8px 26px 18px}",
-    P + " .sbs-hint{opacity:.5;font-size:12px;text-align:center;margin:2px 0 6px;text-shadow:none}",
-    P + " .studio-sec{margin:16px 0 4px;padding-bottom:3px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:hsl(205,35%,70%);border-bottom:1px solid hsla(205,30%,45%,.45);text-shadow:none}",
-    P + " .option{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px;margin:0;padding:3px 0;font-size:16px;border:0;background:none}",
-    P + " .switch{position:relative;display:inline-block;flex:none;width:46px;height:26px;margin:0;cursor:pointer}",
+  // (its look: a dark navy window with a header (name, search, close), tabs
+  // down the left and the page on the right; rows in rounded cards, pill
+  // switches in the accent blue. Its own styles, so the game's don't reach
+  // it. Small windows (the [ list) use the same classes without the tabs.)
+  var SB_CSS = (function(P) { var A = "hsl(198,90%,58%)", AD = "hsla(198,90%,58%,.16)", BG = "hsl(214,32%,9%)", SF = "hsl(214,28%,13%)", SF2 = "hsl(214,26%,17%)", BD = "hsla(205,60%,75%,.13)", MU = "hsl(208,22%,66%)"; return [
+    P + "{background:linear-gradient(165deg,hsl(214,30%,12%)," + BG + ");border:1px solid " + BD + ";border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.65),0 0 0 1px rgba(0,0,0,.4);color:#e8f0f8;font-family:Play,Verdana,sans-serif;text-shadow:none;overflow:hidden}",
+    P + " *{box-sizing:border-box}",
+    P + " ::-webkit-scrollbar{width:8px}" + P + " ::-webkit-scrollbar-thumb{background:hsla(205,40%,60%,.28);border-radius:4px}" + P + " ::-webkit-scrollbar-track{background:transparent}",
+    P + " .modaltitle{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;margin:0;padding:12px 16px 12px 20px;font-size:18px;font-weight:normal;letter-spacing:.08em;text-align:left;background:hsla(214,30%,11%,.96);border-bottom:1px solid " + BD + "}",
+    P + " .yc-logo{width:12px;height:12px;flex:none;transform:rotate(45deg);background:" + A + ";box-shadow:0 0 12px " + A + "}",
+    P + " .yc-name{font-weight:bold;letter-spacing:.14em}" + P + " .yc-ver{font-size:11px;letter-spacing:.06em;color:" + MU + ";padding:2px 7px;border:1px solid " + BD + ";border-radius:20px}",
+    P + " .yc-search{margin-left:auto;width:min(220px,30vw);font:inherit;font-size:13px;color:#fff;background:" + SF + ";border:1px solid " + BD + ";border-radius:8px;padding:6px 10px;outline:none}" + P + " .yc-search:focus{border-color:" + A + "}",
+    P + " .sbs-x{cursor:pointer;font-size:16px;line-height:1;padding:6px 8px;border-radius:8px;color:" + MU + ";margin-left:auto}" + P + " .yc-search+.sbs-x{margin-left:0}" + P + " .sbs-x:hover{color:#fff;background:" + SF2 + "}",
+    P + " .yc-shell{display:grid;grid-template-columns:190px 1fr;min-height:0;height:calc(100% - 55px)}",
+    P + " .yc-nav{padding:12px 10px;border-right:1px solid " + BD + ";background:hsla(214,32%,8%,.6);overflow:auto}",
+    P + " .yc-tab{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 3px;padding:9px 12px;font:inherit;font-size:14px;color:" + MU + ";text-align:left;background:none;border:0;border-radius:8px;cursor:pointer;position:relative}",
+    P + " .yc-tab:hover{color:#fff;background:" + SF + "}" + P + " .yc-tab.on{color:#fff;background:" + AD + "}" + P + " .yc-tab.on:before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:3px;background:" + A + "}",
+    P + " .yc-ic{width:18px;text-align:center;color:" + A + ";font-size:14px}",
+    P + " .modalbody{padding:6px 22px 22px;overflow:auto}",
+    P + " .yc-shell .modalbody{height:100%;padding-bottom:48px}" + P + " .yc-miss{display:none!important}",
+    P + " .yc-page{display:none}" + P + " .yc-page.on{display:block}" + P + " .yc-search-on .yc-page{display:block}" + P + " .yc-search-on .yc-page.yc-none{display:none}",
+    P + " .yc-h{margin:14px 0 10px;font-size:20px;letter-spacing:.04em}" + P + " .yc-sub{margin:-6px 0 12px;font-size:12.5px;color:" + MU + "}",
+    P + " .yc-card{background:" + SF + ";border:1px solid " + BD + ";border-radius:12px;padding:2px 14px;margin-bottom:12px}",
+    P + " .sbs-hint{opacity:1;color:" + MU + ";font-size:12px;text-align:center;margin:6px 0 8px;text-shadow:none}",
+    P + " .studio-sec{margin:16px 0 6px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:" + MU + "}",
+    P + " .option{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:44px;margin:0;padding:6px 0;font-size:14.5px;line-height:1.35;border:0;border-top:1px solid " + BD + ";background:none}",
+    P + " .yc-card .option:first-child,.studio-sb .modalbody>.option:first-of-type{border-top:0}",
+    P + " .switch{position:relative;display:inline-block;flex:none;width:42px;height:24px;margin:0;cursor:pointer}",
     P + " .switch input{position:absolute;opacity:0;width:0;height:0;margin:0}",
-    P + " .slider{position:absolute;left:0;top:0;right:0;bottom:0;border-radius:0;background:#d2d2d2;transition:background .15s;box-shadow:none}",
-    P + " .slider:before{content:'';position:absolute;left:4px;top:4px;width:18px;height:18px;border-radius:0;background:#fff;transition:transform .15s}",
-    P + " input:checked+.slider{background:hsl(205,45%,11%)}",
-    P + " input:checked+.slider:before{transform:translateX(20px)}",
-    P + " button{font:inherit;font-size:14px;color:#fff;text-shadow:inherit;background:hsl(205,25%,24%);border:1px solid hsla(205,30%,55%,.7);border-radius:0;padding:3px 12px;cursor:pointer}" + P + " button:hover{background:hsl(205,28%,30%)}",
-    P + " input[type=range]{accent-color:hsl(205,30%,55%)}"
+    P + " .slider{position:absolute;inset:0;border-radius:24px;background:hsl(214,18%,30%);transition:background .15s;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}",
+    P + " .slider:before{content:'';position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 3px rgba(0,0,0,.4)}",
+    P + " input:checked+.slider{background:" + A + "}" + P + " input:checked+.slider:before{transform:translateX(18px)}",
+    P + " button{font:inherit;font-size:13px;color:#fff;text-shadow:none;background:" + SF2 + ";border:1px solid " + BD + ";border-radius:8px;padding:5px 12px;cursor:pointer}" + P + " button:hover{border-color:" + A + "}",
+    P + " select{font:inherit;font-size:13px;color:#fff;background:" + SF2 + "!important;border:1px solid " + BD + "!important;border-radius:8px;padding:5px 8px!important}",
+    P + " input[type=range]{accent-color:" + A + "}" + P + " input[type=password],.studio-sb input[type=text]{font:inherit;font-size:13px;color:#fff;background:" + SF2 + ";border:1px solid " + BD + ";border-radius:8px;padding:5px 8px}",
+    P + " .yc-guide{font-size:14px;line-height:1.6;color:#dfe8f1}" + P + " .yc-guide h3{margin:18px 0 6px;font-size:15px;letter-spacing:.06em;color:#fff}" + P + " .yc-guide p{margin:0 0 8px}" + P + " .yc-guide ul{margin:0 0 8px;padding-left:20px}" + P + " .yc-guide li{margin:2px 0}",
+    P + " .yc-keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:6px 0 10px}" + P + " kbd{display:inline-block;min-width:26px;text-align:center;font:12px/1 monospace;color:#fff;padding:5px 7px;background:" + SF2 + ";border:1px solid " + BD + ";border-bottom-width:2px;border-radius:6px}",
+    P + " .yc-foot{position:absolute;left:0;right:0;bottom:0;padding:7px 16px;font-size:11.5px;color:" + MU + ";text-align:right;background:hsla(214,30%,9%,.95);border-top:1px solid " + BD + ";pointer-events:none}",
+    "@media (max-width:640px){" + P + " .yc-shell{grid-template-columns:1fr}" + P + " .yc-nav{display:flex;overflow:auto;border-right:0;border-bottom:1px solid " + BD + "}" + P + " .yc-tab{width:auto;white-space:nowrap}}"
   ].join(""); })(".studio-modal.studio-sb");
   window.__studioSbCss = SB_CSS;
+  // the tabs: one per section, each with its mark; the Guide last
+  var TAB_IC = { "Game": "\u2699", "Performance": "\u26a1", "Camera": "\u25ce", "Visuals": "\u25c8", "Gameplay": "\u25b6", "GENESIS crossover": "\u2726", "Radar": "\u25c9", "Combat": "\u271c", "Combat hotkeys": "\u2328", "Guide": "?" };
+  var TAB_SUB = {
+    "Game": "The game's own settings, as in its Settings menu.",
+    "Performance": "Less work for your graphics card, the same picture. All on by default.",
+    "Camera": "How far you see: mouse-wheel zoom and the wider view.",
+    "Visuals": "What ships, tags, gems and the scoreboard show.",
+    "Gameplay": "Respawn, controls, teams, your name" + (window.__TAURI__ ? ", recording" : "") + ".",
+    "GENESIS crossover": "Players of the GENESIS client, marked in gold.",
+    "Radar": "The game's radar and the big radar (E).",
+    "Combat": "Aim Assist, Dodge Assist and the Duel Pilot.",
+    "Combat hotkeys": "Keys for weapons, gems, upgrades and the Duel Pilot. Click a key to set it."
+  };
+  function guideHtml() {
+    var app = !!window.__TAURI__, xo = !!window.__studioCrossover;
+    return '<div class="yc-guide">' +
+      "<h3>Getting started</h3><p>Open starblast.io and join a match. Everything is set up already; press <kbd>\\</kbd> any time to open this window, and <kbd>Esc</kbd> or <kbd>\\</kbd> to close it. Changes save by themselves.</p>" +
+      '<h3>Keys</h3><div class="yc-keys">' +
+      "<kbd>\\</kbd><span>This window</span>" +
+      "<kbd>[</kbd><span>Allies &amp; enemies: mark players green or red</span>" +
+      "<kbd>]</kbd><span>Turn every mod off, and back on (to compare, or if something looks wrong)</span>" +
+      "<kbd>E</kbd><span>The big radar over the screen</span>" +
+      "<kbd>Q</kbd><span>Hold for Aim Assist (when it's on, Combat tab)</span>" +
+      "<kbd>Wheel</kbd><span>Zoom in and out (Camera tab); <kbd>0</kbd> resets</span>" +
+      "<kbd>F9</kbd><span>A small FPS readout</span>" +
+      (app ? "<kbd>F11</kbd><span>Full screen</span>" : "") +
+      "</div>" +
+      "<h3>The tabs</h3><ul>" +
+      "<li><b>Performance</b>: smoother frames for the same picture. Leave these on; <b>No FPS drops</b> lowers detail only while the game is struggling.</li>" +
+      "<li><b>Camera</b>: zoom with the mouse wheel; <b>Extended view</b> shows more of the map.</li>" +
+      "<li><b>Visuals</b>: ESP lines and boxes, stronger ship colours, extra info on ship tags (energy, lives), your own tag, low-poly gems and asteroids (faster), ship icons on the scoreboard.</li>" +
+      "<li><b>Gameplay</b>: fast respawn, joining closed teams, your name in lowercase" + (app ? ", recording matches to Videos\\Starblast" : "") + ".</li>" +
+      "<li><b>Radar</b>: the whole map on the game's radar with names and tiers; <kbd>E</kbd> opens a big radar.</li>" +
+      "<li><b>Combat</b>: <b>Aim Assist</b> (hold <kbd>Q</kbd>, or while firing) leads your shots onto an enemy; <b>Dodge Assist</b> steers out of shots; the <b>Duel Pilot</b> plays a Speedster duel for you: pick the opponent (or Auto) and the Speedster (Auto, Revamp or Legacy).</li>" +
+      "<li><b>Combat hotkeys</b>: give a key to quick-buys, Fire all, Full Equip (set a loadout per tier or ship), Sell all, Deposit gems and the Duel Pilot. Each is off until you set its key. <b>Auto Upgrade</b> upgrades to the ship you pick for each tier once your gems are full.</li>" +
+      (xo ? "<li><b>GENESIS crossover</b>: GENESIS players get a gold tag, and see you too.</li>" : "") +
+      "</ul>" +
+      "<h3>Allies &amp; enemies</h3><p>Press <kbd>[</kbd>, then mark a player Ally (green) or Enemy (red). Their name shows in that colour on the radar, even with radar names off, and their ship tag's gem bar turns that colour. Marks are kept by name for the next matches.</p>" +
+      "<h3>If something looks wrong</h3><ul>" +
+      "<li>Press <kbd>]</kbd>: if the problem goes away, it's a mod: turn its row off here.</li>" +
+      "<li>Reload the page after a Starblast update.</li>" +
+      "<li>Slow game? Keep the tab visible and the Performance tab on; try Low poly (Visuals).</li>" +
+      "</ul></div>";
+  }
   function panel() {
     if (PANEL) { PANEL.remove(); PANEL = null; return; }
     var st = CORE.settings();
-    if (!document.getElementById("studio-modal-sb")) { var css = document.createElement("style"); css.id = "studio-modal-sb"; css.textContent = SB_CSS; (document.head || document.documentElement).appendChild(css); }
+    var css0 = document.getElementById("studio-modal-sb");
+    if (!css0) { css0 = document.createElement("style"); css0.id = "studio-modal-sb"; (document.head || document.documentElement).appendChild(css0); }
+    if (css0.textContent !== SB_CSS) css0.textContent = SB_CSS;
     PANEL = document.createElement("div");
     PANEL.className = "studio-modal studio-sb";
-    PANEL.style.cssText = "position:fixed;left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);margin:0;z-index:2147483647;width:min(520px,94vw);max-height:86vh;overflow:auto;padding:0;display:block;opacity:1;visibility:visible;box-sizing:border-box";
+    PANEL.style.cssText = "position:fixed;left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);margin:0;z-index:2147483647;width:min(880px,96vw);height:min(640px,90vh);padding:0;display:block;opacity:1;visibility:visible;box-sizing:border-box";
     function row(label, attr, on) { return '<div class="option">' + label + '<label class="switch"><input type="checkbox" ' + attr + (on ? ' checked="checked"' : "") + '><div class="slider"></div></label></div>'; }
     function sec(title) { return '<div class="studio-sec">' + title + "</div>"; }
-    var h = '<div class="modaltitle"><span>Settings</span><span class="sbs-x" title="Close (\\ or Esc)">&#x2715;</span></div><div class="modalbody"><div class="sbs-hint">\\ or Esc to close · ] all mods off/on</div>';
+    var h = "";
     if (st && st.parameters) {
       h += sec("Game");
       for (var k in st.parameters) { var P = st.parameters[k]; if (!P || typeof P.value !== "boolean" || P.type || (st.isHidden && st.isHidden(k))) continue; h += row(P.name || k, 'data-game="' + k + '"', P.value); }
     }
-    h += sec(BRAND);
+    h += sec("Performance");
     rows().forEach(function(r) { h += row(r.name, 'data-studio="' + r.k + '"', r.on); });
     if (window.__studioExt) h += window.__studioExt.rows(row, sec);
-    PANEL.innerHTML = h + "</div>";
+    PANEL.innerHTML = '<div class="modaltitle"><span class="yc-logo"></span><span class="yc-name">' + BRAND + '</span><span class="yc-ver">v' + window.__studio.version + '</span><input class="yc-search" type="text" placeholder="Search settings" spellcheck="false"><span class="sbs-x" title="Close (\\ or Esc)">&#x2715;</span></div>' +
+      '<div class="yc-shell"><div class="yc-nav"></div><div class="modalbody"></div></div><div class="yc-foot">\\ close &nbsp;\u00b7&nbsp; ] all mods off / on &nbsp;\u00b7&nbsp; [ allies &amp; enemies</div>';
+    // the sections become pages, each row list in a card
+    var tmp = document.createElement("div"); tmp.innerHTML = h;
+    var body = PANEL.querySelector(".modalbody"), nav = PANEL.querySelector(".yc-nav"), pages = [], cur = null;
+    Array.prototype.slice.call(tmp.children).forEach(function(el) {
+      if (el.classList.contains("studio-sec")) {
+        var t = el.textContent;
+        cur = document.createElement("div"); cur.className = "yc-page"; cur.setAttribute("data-page", t);
+        cur.innerHTML = '<div class="yc-h">' + t + "</div>" + (TAB_SUB[t] ? '<div class="yc-sub">' + TAB_SUB[t] + "</div>" : "") + '<div class="yc-card"></div>';
+        pages.push(cur); body.appendChild(cur);
+      } else if (cur) cur.querySelector(".yc-card").appendChild(el);
+    });
+    var gp = document.createElement("div"); gp.className = "yc-page"; gp.setAttribute("data-page", "Guide");
+    gp.innerHTML = '<div class="yc-h">Guide</div><div class="yc-sub">How to use ' + BRAND.toLowerCase().replace(/(^|\s)\S/g, function(c) { return c.toUpperCase(); }) + ".</div>" + guideHtml();
+    pages.push(gp); body.appendChild(gp);
+    pages.forEach(function(pg) {
+      var t = pg.getAttribute("data-page"), b = document.createElement("button");
+      b.type = "button"; b.className = "yc-tab"; b.setAttribute("data-tab", t);
+      b.innerHTML = '<span class="yc-ic">' + (TAB_IC[t] || "\u2022") + "</span>" + (t === "Combat hotkeys" ? "Hotkeys" : t === "GENESIS crossover" ? "GENESIS" : t);
+      nav.appendChild(b);
+    });
+    function show(t) {
+      pages.forEach(function(pg) { pg.classList.toggle("on", pg.getAttribute("data-page") === t); });
+      Array.prototype.forEach.call(nav.children, function(b) { b.classList.toggle("on", b.getAttribute("data-tab") === t); });
+      body.scrollTop = 0;
+      try { localStorage.setItem("STUDIO_panel_tab", t); } catch (x) {}
+    }
+    var last = LS("STUDIO_panel_tab");
+    show(pages.some(function(pg) { return pg.getAttribute("data-page") === last; }) ? last : pages[0].getAttribute("data-page"));
+    nav.addEventListener("click", function(e) { var b = e.target.closest && e.target.closest(".yc-tab"); if (b) { sr.value = ""; search(""); show(b.getAttribute("data-tab")); } });
+    // search: every page's rows that match, the others hidden
+    var sr = PANEL.querySelector(".yc-search");
+    function search(q) {
+      q = q.trim().toLowerCase();
+      body.classList.toggle("yc-search-on", !!q);
+      pages.forEach(function(pg) {
+        var any = false;
+        Array.prototype.forEach.call(pg.querySelectorAll(".yc-card > .option"), function(o) { var hit = !q || o.textContent.toLowerCase().indexOf(q) >= 0; o.classList.toggle("yc-miss", !hit); any = any || hit && !!q && o.style.display !== "none"; });
+        pg.classList.toggle("yc-none", !!q && !any);
+      });
+    }
+    sr.addEventListener("input", function() { search(sr.value); });
+    sr.addEventListener("keydown", function(e) {
+      if (e.key !== "Escape" && e.key !== "\\") return;
+      e.preventDefault();
+      if (e.key === "Escape" && sr.value) { sr.value = ""; search(""); } else panel();
+    });
     PANEL.addEventListener("change", function(e) {
       var t = e.target, on = !!t.checked, g = t.getAttribute("data-game"), k2 = t.getAttribute("data-studio");
       if (g && st) { try { if (typeof st.set === "function") st.set(g, on); else st.parameters[g].value = on; } catch (x) {} return; }
@@ -3062,7 +3173,9 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     bigradar:   { key: "STUDIO_bigradar",  def: "1" },
     lowlatency: { key: "STUDIO_lowlatency", def: "0" },
     fastctl:    { key: "STUDIO_fastctl",   def: "0" },
+  // <app-only> (left out of the Yiling web build: tools/build-yiling.js)
     crossover:  { key: "STUDIO_crossover", def: "1" },
+  // </app-only>
     autoupgrade:{ key: "STUDIO_autoupgrade_on", def: "0" },
     lowpoly:    { key: "STUDIO_lowpoly",   def: "1" },
     lowername:  { key: "STUDIO_lowername", def: "1" },
@@ -3610,6 +3723,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     }
     requestAnimationFrame(frame);
   })();
+  // <app-only> (left out of the Yiling web build: tools/build-yiling.js)
   // ---- GENESIS crossover (STUDIO_crossover, key in the panel) ----
   // GENESIS (Adonys's client) and this one share a Supabase Realtime channel
   // per match, as his CROSSOVER spec lays out: presence only (no broadcast,
@@ -3781,6 +3895,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
     };
   })();
+  // </app-only>
   window.__SB_GAME__ = null;
   setInterval(function() {
     try {
@@ -10105,11 +10220,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         r("teamlock", "Team lock bypass (join closed teams)") +
         r("lowername", "Lowercase name (sent as you type it)") +
         (window.__TAURI__ ? r("record", "Record matches (to Videos\\Starblast)") : "") +
+        '<div class="option">Allies &amp; enemies ([ opens the list)<button type="button" data-ext-marks>Open</button></div>' +
+  // <app-only> (left out of the Yiling web build: tools/build-yiling.js)
         sec("GENESIS crossover") +
         r("crossover", "See GENESIS players (gold star), they see you (blue stars)") +
         '<div class="option" style="display:block;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;opacity:.9" data-ext-xstat>…</div>' +
         '<div class="option">Crossover key<input type="password" autocomplete="off" spellcheck="false" placeholder="built in" value="' + (LS("STUDIO_crossover_key") ? "••••••••" : "") + '" data-ext-xkey style="flex:0 0 46%"></div>' +
-        '<div class="option">Allies &amp; enemies ([ opens the list)<button type="button" data-ext-marks>Open</button></div>' +
+  // </app-only>
         sec("Radar") +
         r("radarzoom", "Full map radar") +
         r("radarnames", "Player names (with full map radar)") +
@@ -10140,6 +10257,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       });
       var mkb = P.querySelector("[data-ext-marks]");
       if (mkb) mkb.addEventListener("click", function(e) { e.preventDefault(); if (window.__studioMarks && window.__studioMarks.open) window.__studioMarks.open(); });
+  // <app-only> (left out of the Yiling web build: tools/build-yiling.js)
       var xs = P.querySelector("[data-ext-xstat]");
       if (xs) (function upd() {
         if (!xs.isConnected) return;
@@ -10164,6 +10282,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         // (typing in it isn't the game's keys)
         ["keydown", "keyup", "keypress"].forEach(function(ev) { xk.addEventListener(ev, function(e) { e.stopPropagation(); }); });
       }
+  // </app-only>
       var em = P.querySelector("[data-ext-espmode]"), ed = P.querySelector("[data-ext-espdist]"), edv = P.querySelector("[data-ext-espdist-v]");
       if (em) em.addEventListener("click", function(e) {
         e.preventDefault();
