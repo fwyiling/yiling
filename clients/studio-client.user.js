@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio
 // @namespace    syndicate
-// @version      2.5.25
+// @version      2.5.26
 // @description  Starblast for recording: the game exactly as it looks, with less work for the GPU. Optional (in the \ panel): FOV zoom and extended view, full map radar with names, leaderboard ship icons, ESP, ship colour highlights, no stars, fast respawn, team lock bypass, Aim Assist, join a custom game by its link, Leave Game in the menu.
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -738,7 +738,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   };
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
-  window.__studio = { version: "2.5.25", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.5.26", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -1029,7 +1029,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     autoupgrade:{ key: "STUDIO_autoupgrade_on", def: "0" },
     lowpoly:    { key: "STUDIO_lowpoly",   def: "1" },
     lowername:  { key: "STUDIO_lowername", def: "1" },
-    selftag:    { key: "STUDIO_selftag",   def: "1" }
+    selftag:    { key: "STUDIO_selftag",   def: "1" },
+    home:       { key: "STUDIO_home",      def: "1" }
   };
   function espNear() { var v = LS("STUDIO_esp_range"); return v === "near"; }
   function espDist() { var v = parseFloat(LS("STUDIO_esp_dist")); return v >= 10 ? v : 100; }
@@ -1764,6 +1765,107 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
     } catch (e) {}
   }, 500);
+  // ---- The home screen (2.5.26, STUDIO_home) ----
+  // The game's menu in the client's look (navy glass, rounded, the accent
+  // blue), and under PLAY a card: the client's name with an orbiting mark,
+  // the maker (maybeyiling), the Discord invite, the username to copy, a
+  // rotating tip and the main keys. The game's own name box, PLAY, modes and
+  // buttons keep working as they are; the switch gives back its own look.
+  (function homeScreen() {
+    var DISCORD = "https://discord.gg/fg3uJX46xX", USER = "maybeyiling";
+    var TIPS = [
+      "Press \\ for the settings and the Guide.",
+      "[ marks players: allies green, enemies red, on the radar and their ship tags.",
+      "Hold Q for Aim Assist once it's on (\\ \u2192 Combat).",
+      "E opens the big radar: the whole map with names.",
+      "Low poly gems and asteroids keep the frames smooth on a slow PC.",
+      "Give keys to quick-buys, Fire all and Full Equip in \\ \u2192 Hotkeys.",
+      "The mouse wheel zooms; 0 puts it back.",
+      "Updates and help in the Discord: discord.gg/fg3uJX46xX"
+    ];
+    var A = "hsl(198,90%,58%)", BD = "hsla(205,60%,75%,.16)", GL = "linear-gradient(165deg,hsla(214,30%,14%,.82),hsla(214,32%,8%,.86))";
+    var CSS = [
+      "@keyframes ycSpin{to{transform:rotate(360deg)}}@keyframes ycOrbit{to{transform:rotate(360deg)}}@keyframes ycPulse{0%,100%{box-shadow:0 0 10px " + A + "}50%{box-shadow:0 0 22px " + A + "}}@keyframes ycFade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}",
+      "#yc-home{position:relative;width:min(460px,90vw);margin:22px auto 0;padding:1px;border-radius:16px;overflow:hidden;font-family:Play,Verdana,sans-serif;color:#e8f0f8;text-align:left;pointer-events:auto;z-index:2}",
+      "#yc-home:before{content:'';position:absolute;inset:-150%;background:conic-gradient(from 0deg,transparent 0 60%," + A + " 75%,hsl(260,90%,70%) 85%,transparent 100%);animation:ycSpin 7s linear infinite}",
+      "#yc-home .in{position:relative;border-radius:15px;padding:16px 18px 14px;background:" + GL + ";backdrop-filter:blur(6px)}",
+      "#yc-home .hero{display:flex;align-items:center;gap:14px}",
+      "#yc-home .orb{position:relative;width:38px;height:38px;flex:none}",
+      "#yc-home .orb i{position:absolute;left:11px;top:11px;width:16px;height:16px;transform:rotate(45deg);background:" + A + ";animation:ycPulse 2.4s ease-in-out infinite}",
+      "#yc-home .orb b{position:absolute;inset:0;border:1px solid hsla(198,90%,58%,.35);border-radius:50%;animation:ycOrbit 4s linear infinite}",
+      "#yc-home .orb b:after{content:'';position:absolute;top:-3px;left:16px;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff}",
+      "#yc-home .word{font-size:22px;font-weight:bold;letter-spacing:.16em;line-height:1.1}",
+      "#yc-home .by{margin-top:3px;font-size:12.5px;color:hsl(208,22%,70%);letter-spacing:.04em}#yc-home .by b{color:#fff;font-weight:normal}",
+      "#yc-home .row{display:flex;gap:10px;margin-top:14px}",
+      "#yc-home .dc{flex:1;display:flex;align-items:center;justify-content:center;gap:9px;padding:10px 12px;border-radius:10px;background:#5865F2;color:#fff;text-decoration:none;font-size:15px;letter-spacing:.03em;box-shadow:0 4px 14px rgba(88,101,242,.35);transition:transform .12s,background .12s}",
+      "#yc-home .dc:hover{background:#4752c4;transform:translateY(-1px)}#yc-home .dc svg{width:22px;height:22px;fill:#fff}",
+      "#yc-home .usr{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;background:hsla(214,26%,20%,.9);border:1px solid " + BD + ";color:#fff;font:inherit;font-size:14px;cursor:pointer;transition:border-color .12s}",
+      "#yc-home .usr:hover{border-color:" + A + "}#yc-home .usr span{font-size:11px;color:hsl(208,22%,70%);text-transform:uppercase;letter-spacing:.08em}",
+      "#yc-home .tip{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding-top:11px;border-top:1px solid " + BD + ";font-size:13px;line-height:1.45;min-height:40px}",
+      "#yc-home .tip em{flex:none;font-style:normal;font-size:10.5px;letter-spacing:.12em;color:#0b1622;background:" + A + ";border-radius:5px;padding:2px 6px;margin-top:1px}",
+      "#yc-home .tip span{animation:ycFade .4s ease}",
+      "#yc-home .keys{margin-top:8px;font-size:12px;color:hsl(208,22%,70%)}#yc-home kbd{display:inline-block;min-width:20px;text-align:center;font:11px/1 monospace;color:#fff;padding:3px 5px;margin:0 2px;background:hsla(214,26%,22%,.95);border:1px solid " + BD + ";border-bottom-width:2px;border-radius:5px}",
+      "#player.hide+#yc-home{display:none}",
+      // the game's own pieces, restyled
+      "body.yc-home #player .inputwrapper{border-radius:12px!important;background:" + GL + "!important;border:1px solid " + BD + "!important;box-shadow:0 0 0 1px rgba(0,0,0,.35),0 8px 24px rgba(0,0,0,.45)!important;overflow:hidden}",
+      "body.yc-home #player .inputwrapper input{font-family:Play,Verdana,sans-serif!important;letter-spacing:.04em}",
+      "body.yc-home #player .colorwrapper,body.yc-home #player .colorchosen{border-radius:8px!important}",
+      "body.yc-home #play{border-radius:12px!important;background:linear-gradient(180deg,hsl(198,75%,42%),hsl(206,70%,28%))!important;border:1px solid hsla(198,90%,70%,.55)!important;box-shadow:0 6px 22px hsla(198,90%,50%,.35),inset 0 1px 0 hsla(0,0%,100%,.25)!important;text-shadow:0 1px 6px rgba(0,0,0,.4)!important;transition:transform .12s,box-shadow .12s}",
+      "body.yc-home #play:hover{transform:translateY(-1px);box-shadow:0 10px 28px hsla(198,90%,55%,.5),inset 0 1px 0 hsla(0,0%,100%,.3)!important}",
+      "body.yc-home #play #game_modes{color:hsl(198,60%,88%)!important}",
+      "body.yc-home #prevMode,body.yc-home #nextMode{color:" + A + "!important;text-shadow:0 0 10px hsla(198,90%,58%,.6)}",
+      "body.yc-home .followtools a.big{border-radius:12px!important;background:" + GL + "!important;border:1px solid " + BD + "!important;box-shadow:0 6px 18px rgba(0,0,0,.4)!important;transition:border-color .12s,transform .12s}",
+      "body.yc-home .followtools a.big:hover{border-color:" + A + "!important;transform:translateX(-2px)}",
+      "body.yc-home .followtools a.big.gold{border-color:hsla(40,90%,60%,.55)!important}",
+      "body.yc-home .bottom-left .community{border-radius:12px!important;background:" + GL + "!important;border:1px solid " + BD + "!important}",
+      "body.yc-home .bottom-left .community a{border-radius:9px!important}"
+    ].join("");
+    var DC_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.25a18.27 18.27 0 0 0-5.48 0 12.64 12.64 0 0 0-.62-1.25.08.08 0 0 0-.08-.04 19.74 19.74 0 0 0-4.88 1.52.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.22-2a.08.08 0 0 0-.04-.11 13.1 13.1 0 0 1-1.87-.89.08.08 0 0 1 0-.13l.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08 0l.37.3a.08.08 0 0 1 0 .12c-.6.35-1.22.65-1.87.89a.08.08 0 0 0-.04.11c.36.7.77 1.37 1.22 2a.08.08 0 0 0 .08.03 19.84 19.84 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.67-3.55-13.66a.06.06 0 0 0-.03-.03zM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42zm7.97 0c-1.18 0-2.15-1.08-2.15-2.42 0-1.33.95-2.42 2.15-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.95 2.42-2.16 2.42z"/></svg>';
+    var css = null, card = null, tipI = 0, tipT = 0;
+    function brand() { return String(window.__studioBrand || "SYNDICATE STUDIO").replace(/[<>&"]/g, ""); }
+    function build() {
+      var pl = document.getElementById("player");
+      if (!pl || !pl.parentNode) return;
+      card = document.createElement("div");
+      card.id = "yc-home";
+      card.innerHTML = '<div class="in"><div class="hero"><span class="orb"><b></b><i></i></span><div><div class="word">' + brand() + '</div><div class="by">by <b>' + USER + "</b> &nbsp;\u00b7&nbsp; v" + (window.__studio && window.__studio.version || "") + "</div></div></div>" +
+        '<div class="row"><a class="dc" href="' + DISCORD + '" target="_blank" rel="noopener">' + DC_SVG + "Join the Discord</a>" +
+        '<button type="button" class="usr" title="Copy the username">@' + USER + " <span>copy</span></button></div>" +
+        '<div class="tip"><em>TIP</em><span></span></div>' +
+        '<div class="keys"><kbd>\\</kbd> settings &amp; guide &nbsp; <kbd>[</kbd> allies &amp; enemies &nbsp; <kbd>E</kbd> big radar</div></div>';
+      pl.parentNode.insertBefore(card, pl.nextSibling);
+      var u = card.querySelector(".usr");
+      u.addEventListener("click", function(e) {
+        e.preventDefault(); e.stopPropagation();
+        var done = function() { u.lastChild.textContent = "copied!"; setTimeout(function() { u.lastChild.textContent = "copy"; }, 1600); };
+        try { navigator.clipboard.writeText(USER).then(done, function() { fallback(); done(); }); } catch (x) { fallback(); done(); }
+        function fallback() { try { var t = document.createElement("textarea"); t.value = USER; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); } catch (y) {} }
+      });
+      // (its clicks are its own, not the game's menu)
+      ["mousedown", "click", "touchstart"].forEach(function(ev) { card.addEventListener(ev, function(e) { e.stopPropagation(); }); });
+      tip(true);
+    }
+    function tip(now) {
+      var el = card && card.querySelector(".tip span");
+      if (!el) return;
+      if (!now && Date.now() - tipT < 6500) return;
+      tipT = Date.now();
+      var n = el.cloneNode(false); n.textContent = TIPS[tipI++ % TIPS.length]; el.parentNode.replaceChild(n, el);
+    }
+    setInterval(function() {
+      try {
+        var on = featOn("home");
+        if (!document.body) return;
+        document.body.classList.toggle("yc-home", on);
+        if (on && !css) { css = document.createElement("style"); css.id = "yc-home-css"; css.textContent = CSS; (document.head || document.documentElement).appendChild(css); }
+        if (css) css.disabled = !on;
+        if (on && (!card || !card.isConnected)) build();
+        if (card) card.style.display = on ? "" : "none";
+        if (on && card && card.offsetParent) tip(false);
+      } catch (e) {}
+    }, 500);
+  })();
+
   // ---- Ally / enemy marks ([ panel, 2.5.23) ----
   // Mark players ally or enemy, by name (kept across matches: ids are reused,
   // names are not). A marked player's name is green or red on the game's
@@ -8060,6 +8162,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         r("tagextra", "Ship tags: energy bar and lives left") +
         r("tagzoomscale", "Ship tags grow as you zoom out") +
         r("selftag", "Your own ship tag above your ship") +
+        r("home", "The home screen in the client's look (with the Discord)") +
         r("survtimer", "Survival timer") +
         r("lbicons", "Ship icons on the leaderboard") +
         r("lowpoly", "Low poly gems and asteroids (fewer triangles; new ones)") +
