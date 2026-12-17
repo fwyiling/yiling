@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio on three.js r124 (app)
 // @namespace    syndicate
-// @version      2.5.33
+// @version      2.5.35
 // @description  The Studio client with the game on three.js r124, for the app (runs before the page; the page's own three.js is not run).
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -850,7 +850,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   };
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
-  window.__studio = { version: "2.5.33", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.5.35", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -1095,6 +1095,12 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     PANEL.querySelector(".sbs-x").addEventListener("click", function() { panel(); });
     if (window.__studioExt) window.__studioExt.bind(PANEL);
   }
+  // (the home screen's tiles open it, on a tab)
+  window.__studioOpenPanel = function(tab) {
+    if (tab) try { localStorage.setItem("STUDIO_panel_tab", tab); } catch (x) {}
+    if (PANEL) { panel(); }
+    panel();
+  };
   // F9: a small readout (FPS, drops, quality step), for checking
   var HUD = null;
   setInterval(function() { CORE.readout(HUD); }, 500);
@@ -1991,6 +1997,29 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       // the game's icons (its glyph font and its pictures alike) in the theme's green
       "body.yc-home .bottom-left .community a,body.yc-home .social,body.yc-home .followtools a.big i,body.yc-home .followtools a.big .ecplogo,body.yc-home #prevMode,body.yc-home #nextMode{filter:" + GRN + "}",
       "body.yc-home .followtools a.big,body.yc-home .followtools a.big span,body.yc-home .bottom-left .community a{color:#7dff9a!important;text-shadow:0 0 6px rgba(0,255,65,.45)!important}",
+      // the logo: the client's, in place of the game's picture
+      "body.yc-home #logo{opacity:1!important;max-width:none!important;width:auto!important}body.yc-home #logo img{display:none!important}#yc-logo{display:none}body.yc-home #yc-logo{display:block}",
+      "#yc-logo{padding:4px 0 2px;text-align:center;font-family:" + HEAD + ";line-height:1}",
+      "#yc-logo .t{position:relative;display:inline-block;font-size:clamp(40px,5.6vw,100px);font-weight:900;letter-spacing:.16em;color:#c8ffd4;text-shadow:0 0 18px rgba(0,255,65,.75),0 0 3px #fff}",
+      "#yc-logo .t:before,#yc-logo .t:after{content:attr(data-t);position:absolute;left:0;top:0;width:100%}#yc-logo .t:before{color:#0b7a2c;text-shadow:none;animation:ycGlitchA 3.6s infinite}#yc-logo .t:after{color:#00ff41;text-shadow:none;animation:ycGlitchB 3.6s infinite}",
+      "#yc-logo .s{margin-top:8px;font-family:" + MONO + ";font-size:clamp(11px,1.05vw,17px);letter-spacing:.32em;color:#00ff41;text-shadow:0 0 8px rgba(0,255,65,.6)}#yc-logo .s i{font-style:normal;color:#0b7a2c}",
+      // the name box's pieces: the ECP badge in green, the ship-colour square framed
+      "body.yc-home #player .inputwrapper img,body.yc-home #player .inputwrapper canvas,body.yc-home #player .inputwrapper .ecplogo,body.yc-home #player .inputwrapper i{filter:" + GRN + "}",
+      "body.yc-home #player .colorwrapper{border:1px solid " + C + "!important;box-shadow:0 0 8px rgba(0,255,65,.5)!important;border-radius:0!important}",
+      "body.yc-home #player .colorchosen{border-radius:0!important}",
+      // the bottom tiles: Facebook and Twitter out, the client's settings and guide in
+      "body.yc-home .social i.sbg-facebook,body.yc-home .social i.sbg-twitter{display:none!important}",
+      ".social .yc-soc{display:none;cursor:pointer;vertical-align:baseline}body.yc-home .social .yc-soc{display:inline-block}",
+      ".social .yc-soc svg{width:1em;height:1em;vertical-align:-.12em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}",
+      // the loading screen: a terminal booting
+      "body.yc-theme .gameloader{font-family:" + MONO + "!important;color:#7dff9a}",
+      "body.yc-theme .gameloaderwrapper{border-radius:0!important;border:1px solid " + C + "!important;background:#000!important;box-shadow:0 0 14px rgba(0,255,65,.35)!important;clip-path:" + CUT2 + "}",
+      "body.yc-theme .loaderprogress{background:repeating-linear-gradient(90deg," + C + " 0 14px,transparent 14px 18px)!important;box-shadow:0 0 12px " + C + "}",
+      "body.yc-theme .gameloader .textprogress{font-family:" + MONO + "!important;letter-spacing:.3em;color:" + C + "!important;text-shadow:0 0 8px rgba(0,255,65,.7)}",
+      "body.yc-theme .gameloader .tutorial{filter:" + GRN + "}",
+      "#yc-boot{box-sizing:border-box;width:min(600px,90%);margin:12px auto 4px;padding:8px 14px;min-height:112px;text-align:left;font-family:" + MONO + ";font-size:12.5px;line-height:1.5;color:#7dff9a;background:rgba(0,0,0,.7);border-left:2px solid " + C + "}",
+      "#yc-boot .ok{color:" + C + "}#yc-boot .cur{display:inline-block;width:8px;height:14px;vertical-align:-2px;background:" + C + ";animation:ycBlink .9s steps(1) infinite}",
+      "body:not(.yc-theme) #yc-boot{display:none}",
       // the game's own windows (ECP, leaderboard, modding, its settings): the
       // theme's frame, and what's inside in green
       "body.yc-theme .modal{background:" + SCAN + ",#000!important;border:1px solid rgba(0,255,65,.7)!important;border-radius:0!important;box-shadow:0 0 0 1px #000,0 0 24px rgba(0,255,65,.3)!important;clip-path:" + CUT + "}",
@@ -2048,6 +2077,23 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         top.innerHTML = '<span class="lg"></span><span class="nm">' + big + "//" + rest + '</span><span>UNIT-01</span><span class="jp">\u6a5f\u52d5\u5175\u88c5\u30b7\u30b9\u30c6\u30e0</span><span class="mid">SECTOR \u25b8 STARBLAST.IO \u00b7 PILOT \u25b8 ' + USER + '</span><span class="clk"></span><span class="on"><i></i>ONLINE</span>';
         ov.appendChild(top);
       }
+      var lg = document.getElementById("logo");
+      if (lg && !lg.querySelector("#yc-logo")) {
+        var y = document.createElement("div"); y.id = "yc-logo";
+        y.innerHTML = '<div class="t" data-t="' + big + '">' + big + '</div><div class="s">' + rest + " <i>//</i> FOR STARBLAST.IO</div>";
+        lg.insertBefore(y, lg.firstChild);
+      }
+      var soc = document.querySelector(".social");
+      if (soc && !soc.querySelector(".yc-soc")) {
+        var mk = function(title, tab, svg) {
+          var t = document.createElement("i"); t.className = "yc-soc"; t.title = title; t.innerHTML = svg;
+          t.addEventListener("click", function(e) { e.preventDefault(); e.stopPropagation(); if (window.__studioOpenPanel) window.__studioOpenPanel(tab); });
+          ["mousedown", "touchstart"].forEach(function(ev) { t.addEventListener(ev, function(e) { e.stopPropagation(); }); });
+          soc.appendChild(t);
+        };
+        mk("Client settings (\\)", null, '<svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>');
+        mk("Client guide", "Guide", '<svg viewBox="0 0 24 24"><path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/></svg>');
+      }
       if (card && card.isConnected) return true;
       card = document.createElement("div");
       card.id = "yc-home";
@@ -2086,19 +2132,35 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       typing = setInterval(function() { if (!el.isConnected || i >= txt.length) { clearInterval(typing); return; } el.textContent += txt.charAt(i++); }, 22);
     }
     function two(n) { return (n < 10 ? "0" : "") + n; }
+    var BOOT = ["BOOT " + "\u0000NAME" + " ...", "LOADING PILOT PROFILE: " + USER + " ...", "CALIBRATING AIM ASSIST + DODGE ...", "SYNCING RADAR ARRAY ...", "LINKING TO SECTOR ...", "LAUNCH WINDOW OPEN"], boot = null, bootAt = 0, bootN = 0;
+    function bootTick() {
+      var gl = document.querySelector(".gameloader"), showing = gl && gl.offsetParent && featOn("home");
+      if (!showing) { bootN = 0; return; }
+      if (!boot || !boot.isConnected) { boot = document.createElement("div"); boot.id = "yc-boot"; var tp = gl.querySelector(".textprogress"); gl.insertBefore(boot, tp ? tp.nextSibling : gl.firstChild); bootN = 0; }
+      if (bootN === 0) bootAt = Date.now();
+      var n = Math.min(BOOT.length, 1 + Math.floor((Date.now() - bootAt) / 420));
+      if (n === bootN) return;
+      bootN = n;
+      var nm = brand().split(" "), name = nm[0] + "//" + (nm.slice(1).join(" ") || "CLIENT");
+      boot.innerHTML = BOOT.slice(0, n).map(function(l, i) { var t = l.replace("\u0000NAME", name); return "&gt; " + t + (i < n - 1 || n === BOOT.length ? ' <span class="ok">[ OK ]</span>' : ""); }).join("<br>") + (n < BOOT.length ? ' <span class="cur"></span>' : "");
+    }
+    setInterval(function() { try { bootTick(); } catch (e) {} }, 120);
     setInterval(function() {
       try {
         var on = featOn("home");
         if (!document.body) return;
         // (the home screen: the name box and PLAY showing)
         var pl = document.getElementById("player"), home = on && !!pl && !pl.classList.contains("hide") && !!pl.offsetParent;
+        // (and the loading screen: the background and the bar behind it too)
+        var gl = document.querySelector(".gameloader"), loading = on && !home && !!gl && !!gl.offsetParent;
         document.body.classList.toggle("yc-home", home);
         document.body.classList.toggle("yc-theme", on);
         if (on && !css) { css = document.createElement("style"); css.id = "yc-home-css"; css.textContent = CSS; (document.head || document.documentElement).appendChild(css); }
         if (css) css.disabled = !on;
-        if (home && (!card || !card.isConnected || !bg || !bg.isConnected)) build();
-        if (home) bgPic();
-        [card, bg, top].forEach(function(el) { if (el) el.style.display = home ? "" : "none"; });
+        if ((home || loading) && (!card || !card.isConnected || !bg || !bg.isConnected)) build();
+        if (home || loading) bgPic();
+        if (card) card.style.display = home ? "" : "none";
+        [bg, top].forEach(function(el) { if (el) el.style.display = home || loading ? "" : "none"; });
         if (home) {
           tip(false);
           var d = new Date(), ck = top && top.querySelector(".clk");
@@ -2106,6 +2168,94 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         }
       } catch (e) {}
     }, 500);
+  })();
+
+  // ---- Ship finishes (2.5.34, STUDIO_finish) ----
+  // Three animated finishes for your own ship, seen by you only (the game
+  // sends the server one of its own finishes; others see yours as before):
+  // MATRIX (green digital rain), NEON GRID (a circuit grid with a scan band)
+  // and GLITCH (corrupting data blocks). Each is a small canvas drawn about
+  // 20 times a second and lit onto the hull (its own texture kept for the
+  // panel detail). Your ship is the scene's "ship" model; its hull meshes
+  // are those using its "material"; a new build is picked up.
+  (function shipFinishes() {
+    var KEY = "STUDIO_finish", FIN = { matrix: 1, grid: 1, glitch: 1 }, CH = "01\u30a2\u30a4\u30a6\u30a8\u30aa\u30ab\u30ad\u30af<>/{}[]#$%";
+    var P = {}, cur = { model: null, orig: null, key: null, meshes: [] };
+    window.__studioFinishPads = P;
+    function pad(k) {
+      if (P[k]) return P[k];
+      var T = window.THREE, c = document.createElement("canvas"); c.width = c.height = 256;
+      var o = { c: c, x: c.getContext("2d"), tex: new T.CanvasTexture(c), at: 0, drops: [], t: 0 };
+      for (var i = 0; i < 16; i++) o.drops.push(Math.random() * 16);
+      o.x.fillStyle = "#000"; o.x.fillRect(0, 0, 256, 256);
+      o.mat = new T.MeshLambertMaterial({ color: 0x0f2414, emissive: 0xffffff, emissiveMap: o.tex });
+      return P[k] = o;
+    }
+    function draw(k, o, now) {
+      var x = o.x; o.t++;
+      if (k === "matrix") {
+        x.fillStyle = "rgba(0,0,0,.18)"; x.fillRect(0, 0, 256, 256);
+        x.font = "15px monospace";
+        for (var i = 0; i < 16; i++) {
+          x.fillStyle = Math.random() < .1 ? "#c8ffd4" : "#00ff41";
+          x.fillText(CH.charAt(Math.random() * CH.length | 0), i * 16, o.drops[i] * 16);
+          o.drops[i] = o.drops[i] > 17 && Math.random() > .9 ? 0 : o.drops[i] + 1;
+        }
+      } else if (k === "grid") {
+        x.fillStyle = "#010603"; x.fillRect(0, 0, 256, 256);
+        x.strokeStyle = "rgba(0,255,65,.45)"; x.lineWidth = 2;
+        for (var g = 0; g <= 256; g += 32) { x.beginPath(); x.moveTo(g, 0); x.lineTo(g, 256); x.moveTo(0, g); x.lineTo(256, g); x.stroke(); }
+        var y = (now / 8) % 300 - 22, gr = x.createLinearGradient(0, y - 30, 0, y + 30);
+        gr.addColorStop(0, "rgba(0,255,65,0)"); gr.addColorStop(.5, "rgba(200,255,212,.95)"); gr.addColorStop(1, "rgba(0,255,65,0)");
+        x.fillStyle = gr; x.fillRect(0, y - 30, 256, 60);
+        x.fillStyle = "#00ff41";
+        for (var n = 0; n < 6; n++) { var on = (Math.sin(now / 300 + n * 1.7) + 1) / 2; x.globalAlpha = on; x.fillRect(32 * ((n * 3) % 8) - 3, 32 * ((n * 5) % 8) - 3, 6, 6); }
+        x.globalAlpha = 1;
+      } else {
+        x.fillStyle = "rgba(0,0,0,.35)"; x.fillRect(0, 0, 256, 256);
+        for (var b = 0; b < 7; b++) { x.fillStyle = Math.random() < .25 ? "#c8ffd4" : Math.random() < .5 ? "#00ff41" : "#0b7a2c"; x.fillRect(Math.random() * 256, Math.random() * 256, 8 + Math.random() * 70, 2 + Math.random() * 14); }
+        if (Math.random() < .35) { var sy = Math.random() * 256, sh = 4 + Math.random() * 30; x.drawImage(o.c, 0, sy, 256, sh, (Math.random() - .5) * 40, sy, 256, sh); }
+        x.fillStyle = "rgba(0,255,65,.08)"; for (var l = 0; l < 256; l += 4) x.fillRect(0, l, 256, 1);
+        if (Math.random() < .06) { x.fillStyle = "rgba(200,255,212,.6)"; x.fillRect(0, 0, 256, 256); }
+      }
+      o.tex.needsUpdate = true;
+    }
+    function myModel() {
+      var g = getGS();
+      if (!g) return null;
+      for (var k in g) { try { var v = g[k]; if (v && v.ship && v.ship.material && "built_material" in v.ship) return v.ship; } catch (e) {} }
+      return null;
+    }
+    function hull(model) {
+      var out = [], seen = [];
+      for (var k in model) {
+        try {
+          var v = model[k];
+          if (v && v.isObject3D && seen.indexOf(v) < 0) { seen.push(v); v.traverse(function(o) { if (o.isMesh && (o.material === model.material || o.material === cur.mat)) out.push(o); }); }
+        } catch (e) {}
+      }
+      return out;
+    }
+    function restore() { cur.meshes.forEach(function(m) { if (cur.orig) m.material = cur.orig; }); cur.meshes = []; cur.model = null; cur.orig = null; cur.key = null; }
+    var CORE5 = window.__perfCore;
+    if (!CORE5 || !CORE5.onRender) return;
+    CORE5.onRender(function(scene, cam, I) {
+      try {
+        if (!I || !I.world) return;
+        var k = LS(KEY), model = FIN[k] && inGame() && window.THREE && window.THREE.CanvasTexture ? myModel() : null;
+        if (!model) { if (cur.model) restore(); return; }
+        var o = pad(k), now = performance.now();
+        if (cur.model !== model || cur.orig !== model.material || cur.key !== k) {
+          restore();
+          cur.model = model; cur.orig = model.material; cur.key = k;
+          o.mat.map = model.material.map || null; o.mat.needsUpdate = true;
+          cur.mat = o.mat;
+          cur.meshes = hull(model);
+          cur.meshes.forEach(function(m) { m.material = o.mat; });
+        }
+        if (now - o.at > 50) { o.at = now; draw(k, o, now); }
+      } catch (e) {}
+    });
   })();
 
   // ---- Ally / enemy marks ([ panel, 2.5.23) ----
@@ -8405,6 +8555,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         r("tagzoomscale", "Ship tags grow as you zoom out") +
         r("selftag", "Your own ship tag above your ship") +
         r("home", "The home screen in the client's look (with the Discord)") +
+        '<div class="option">Your ship\'s finish (only you see it)<select data-ext-finish style="' + SEL_CSS + '">' + [["", "The game's own"], ["matrix", "MATRIX (digital rain)"], ["grid", "NEON GRID (scan band)"], ["glitch", "GLITCH (corrupted)"]].map(function(o) { return '<option value="' + o[0] + '"' + ((LS("STUDIO_finish") || "") === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></div>" +
         '<div class="option">Home background picture<span style="display:flex;gap:6px;align-items:center"><input type="text" spellcheck="false" placeholder="paste an image link" data-ext-bgurl style="width:min(220px,26vw)"><button type="button" data-ext-bgfile>From PC</button><button type="button" data-ext-bgclear>Clear</button></span></div>' +
         '<div class="option" data-ext-bgnote style="display:block;font-size:12px;opacity:.75">' + (LS("STUDIO_home_bg") ? "A picture is set." : "None: a plain dark background.") + "</div>" +
         r("survtimer", "Survival timer") +
@@ -8492,6 +8643,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         inp.click();
       });
       if (bgc) bgc.addEventListener("click", function(e) { e.preventDefault(); if (bgu) bgu.value = ""; bgSet("", "None: a plain dark background."); });
+      var fin = P.querySelector("[data-ext-finish]");
+      if (fin) fin.addEventListener("change", function() { try { if (fin.value) localStorage.setItem("STUDIO_finish", fin.value); else localStorage.removeItem("STUDIO_finish"); } catch (x) {} });
       var mkb = P.querySelector("[data-ext-marks]");
       if (mkb) mkb.addEventListener("click", function(e) { e.preventDefault(); if (window.__studioMarks && window.__studioMarks.open) window.__studioMarks.open(); });
   // <app-only> (left out of the Yiling web build: tools/build-yiling.js)
