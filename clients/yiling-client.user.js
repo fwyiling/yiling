@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Yiling Client
 // @namespace    yiling
-// @version      2.6.2
+// @version      2.6.3
 // @description  Starblast.io client: smoother frames, FOV zoom and wide view, full map radar with names, big radar, ESP, Aim Assist, Dodge Assist, Duel Pilot, combat hotkeys, auto upgrade, allies & enemies marks, low-poly gems and asteroids. \ opens the settings (with a guide).
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -1439,7 +1439,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1";
   }
   FXV.lightfx = LS("effets") === "0";
-  window.__studio = { version: "2.6.2", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.6.3", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
   var OL = new WeakMap(), OLS = [];
   CORE.whenClass(function(p) {
     return typeof p.getInstance === "function" && /new THREE\.Mesh\(this\.[\w$]+,/.test(String(p.getInstance));
@@ -4182,7 +4182,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         return;
       }
       var now = Date.now();
-      if (_fastResp.n >= 4 || now - _fastResp.last < 1500) return;
+      if (_fastResp.n >= 10 || now - _fastResp.last < 1e3) return;
       if (_aegisWS && _aegisWS.readyState === 1) {
         _aegisWS.send(JSON.stringify({ name: "respawn" }));
         _fastResp.last = now;
@@ -6000,7 +6000,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             for (var i = 0; i < names.length; i++) {
               if (names[i] === "constructor" || /^build\w*Material$/.test(names[i])) continue;
               var d = Object.getOwnPropertyDescriptor(p, names[i]);
-              if (d && typeof d.value === "function") patch(p, names[i], key + ".prototype");
+              if (d && typeof d.value === "function" && names[i] !== "constructor") patch(p, names[i], key + ".prototype");
             }
           }
           var st;
@@ -6176,6 +6176,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         var ns = Object.getOwnPropertyNames(proto);
         for (var i = 0; i < ns.length; i++) {
           var fn;
+          if (ns[i] === "constructor") continue;
           try {
             fn = proto[ns[i]];
           } catch (e) {

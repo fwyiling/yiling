@@ -5,7 +5,7 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.6.2 (the app: 1.5.2, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.6.3 (the app: 1.5.3, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
@@ -65,6 +65,11 @@ Starblast's Christmas release rebuilt the game: three.js r187 now ships inline i
 - The game is no longer in `module.exports.settings` nor a global: it's caught as it's made (a one-time `using_gamepad` setter on Object.prototype, chained to any already there, keeping the value as the object's own property; the object with `startPrivateGame` is `window.__sbGameObj`). `getGS`, `inGame`, fast respawn and `__SB_GAME__` read it.
 - Full map radar: the game builds its radar ShaderMaterial while the page loads, before a 100 ms check came round; the patch now goes in as `window.THREE` is set (a setter chained to the perf core's).
 - Extended FOV (and asteroid culling, faster controls, aim's flag): method-by-source searches over a class prototype skip `constructor` (in an ES6 class its source is the whole class, so it matched first and the real method was never hooked).
+
+### 2.6.3 (app 1.5.3)
+- Leaderboard ship icons: the board's draw method was found by its source, and the class's `constructor` (the whole class's source) matched first. Every search over a class prototype now skips `constructor` (also the source patcher: saturated colours, the upgrade-bump fix).
+- Fast respawn: asks every second for 10 s (was 4 times 1.5 s apart), in case the server holds a respawn until its own wait is over.
+- Team lock bypass: the client side still works (a locked team's board stays clickable and the game sends `enter({team: <that team>})`), but Starblast's server now puts you on an open team instead. Not fixable from the client.
 
 ## When Starblast re-obfuscates its code
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio
 // @namespace    syndicate
-// @version      2.6.2
+// @version      2.6.3
 // @description  Starblast for recording: the game exactly as it looks, with less work for the GPU. Optional (in the \ panel): FOV zoom and extended view, full map radar with names, leaderboard ship icons, ESP, ship colour highlights, no stars, fast respawn, team lock bypass, Aim Assist, join a custom game by its link, Leave Game in the menu.
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -742,7 +742,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
   FXV.lightfx = LS("effets") === "0";
-  window.__studio = { version: "2.6.2", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.6.3", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -2851,7 +2851,9 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       for (var k in s) { var g = s[k]; if (g && g.pending_respawn && "player_name" in g) { pending = true; break; } }
       if (!pending) { _fastResp.n = 0; return; }
       var now = Date.now();
-      if (_fastResp.n >= 4 || now - _fastResp.last < 1500) return;
+      // (2.6.3: every second for 10 s: the server may hold a respawn until its
+      // own wait is over, and the first request after that goes through)
+      if (_fastResp.n >= 10 || now - _fastResp.last < 1000) return;
       if (_aegisWS && _aegisWS.readyState === 1) { _aegisWS.send(JSON.stringify({ name: "respawn" })); _fastResp.last = now; _fastResp.n++; }
     } catch (e) {}
   }, 250);
@@ -4075,7 +4077,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             for (var i = 0; i < names.length; i++) {
               if (names[i] === "constructor" || /^build\w*Material$/.test(names[i])) continue;
               var d = Object.getOwnPropertyDescriptor(p, names[i]);
-              if (d && typeof d.value === "function") patch(p, names[i], key + ".prototype");
+              if (d && typeof d.value === "function" && names[i] !== "constructor") patch(p, names[i], key + ".prototype");
             }
           }
           var st;
@@ -4213,6 +4215,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         var ns = Object.getOwnPropertyNames(proto);
         for (var i = 0; i < ns.length; i++) {
           var fn;
+          if (ns[i] === "constructor") continue;
           try { fn = proto[ns[i]]; } catch (e) { continue; }
           if (typeof fn !== "function") continue;
           try {
