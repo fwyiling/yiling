@@ -6,9 +6,8 @@ features are even possible on the client and which are decided by the server.
 
 Scope note: this documents how the protocol works for our own client. It is
 not a guide to attacking starblast.io's servers or to ruining the game for
-other players — the two things worth knowing (what's server-authoritative,
-what's trusted) are here because they explain what our client can and can't
-do, not as an exploit list.
+other players — it is here to explain what our client can and can't do,
+not as an exploit list.
 
 ## The connection
 
@@ -34,7 +33,7 @@ for a proof-of-work challenge.
    `preferred`, `bonus`, `ecp_key`, `steamid`, `ecp_custom`, `create`,
    `client_ship_id`, `client_tr`.
 2. Server → client **`challenge`** `{c, d}` — a proof-of-work: find `n` such
-   that sha256(`c` + `n`) has `d` leading zero bits. Done in a Web Worker
+   that sha256(`c` + ":" + `n`) starts with `d` zero bits (up to 64 are checked). Done in a Web Worker
    (`ProofOfWork`, the sha256 is inlined). The join is re-sent with
    `pow_solution {c, n}`. If no challenge arrives within 3 s the client joins
    without one.
@@ -44,19 +43,17 @@ for a proof-of-work challenge.
    - **`cannot_join`** / **`error`** → rejected.
 4. Then the binary stream begins.
 
-What the join tells us about the server's trust model:
+What the join carries:
 
 - **`client_ship_id`** is a random 64-ish-bit number the client makes once
   and keeps in `localStorage`. It is the browser's identity to the server —
-  not tied to an account. Anti-multi-boxing leans on this, so it's weak by
-  design.
-- **`client_tr`** ("tr", 1–3) is a client-reported **trust/reputation**
-  number, nudged over time (`xnQd4h`: new = `.25*x + .75*old`) and clamped
-  1–3. The client sending its own trust score is exactly the kind of thing a
-  quick rewrite leaves soft; the server presumably only uses it as a hint
-  (e.g. matchmaking / which region), not as real security.
-- **proof-of-work** is the one real gate: it costs CPU to join, which slows
-  mass reconnects. It does nothing against a single well-behaved client.
+  not tied to an account. What the server uses it for isn't visible.
+- **`client_tr`** ("tr", 1–3) is a self-reported **team win/loss rating**: at
+  the end of a team match the client folds in 3 if your team won and 1 if it
+  lost (`xnQd4h`: new = `.25*x + .75*old`), kept in `localStorage`. (An
+  earlier version of these notes called it a trust score; that was wrong.)
+  What the server does with it isn't visible from the client.
+- **proof-of-work** costs CPU to join, which slows mass reconnects.
 
 ## Outgoing messages (client → server)
 
@@ -67,7 +64,7 @@ JSON:
 | `ojct:4` | join (above) |
 | `respawn` | respawn (what our Fast Respawn sends) |
 | `say` | chat |
-| `modemsg` `{data}` | mode message (e.g. `ship_selected`, team pick via `enter`) |
+| `modemsg` `{data}` | mode message (e.g. `ship_selected`) |
 | `enter` `{team}` | enter / pick a team |
 | `start_transfer` / `end_transfer` | deposit gems to base (our Deposit hotkey) |
 | `afhy!rru` `{type}` | buy a weapon (our Quick-buy) |
@@ -75,64 +72,91 @@ JSON:
 | `remove_weapon` `{index}` | drop a weapon slot |
 | `UF10l` `{...}` | upgrade / pick a ship (our Auto Upgrade) |
 | `toggle_healing` | heal toggle |
-| `buyLife` | buy a life |
+| `buy_life` | buy a life |
 
 Binary (the hot path): the **control/status word** is one packet, sent via
 `Gd5L6x(word)`. The word packs the aim angle (`(angle+360)%360`) plus flag
 bits: up `+4096`, shoot `+8192`, glide `+16384`, strafe-left `+32768`,
-strafe-right `+65536`, release-crystal `+131072`. The server reads only this
-for a player's intent each tick — this is why our Aim Assist works: it's just
-choosing the angle we send. The server masks it with `20991` for a
-status-ping echo (latency measurement).
+strafe-right `+65536`, release-crystal `+131072`. Aim Assist works by
+choosing the angle in it. The client keeps the word masked with `20991` and
+times how long the next ship status takes to show it back: that's the ping.
 
 ## Incoming binary stream (server → client)
 
-First byte = opcode. The server is authoritative: it streams positions,
-hits, scores and spawns; the client only draws them. Opcodes seen:
+First byte = opcode. The server streams positions, hits, scores and spawns;
+the client draws them. Meanings are read off the client's handler, not off
+live traffic:
 
 | op | meaning |
 |---|---|
-| 0 | per-player name/welcome record |
+| 0 | **ship status**, one ship at full precision (56 bytes; below) |
 | 71 | survival countdown start time |
 | 100 | laser fired |
 | 101 | ship hit (pos, damage, who) |
 | 102 | explosion |
-| 103 | area/station hit |
-| 110 | ship status at a map cell (score, bonus) |
+| 103 | shot hits the scenery (an asteroid, when there's one at that map cell) |
+| 110 | asteroid at a map cell destroyed (when it respawns, who got it, points, their new score) |
 | 111 | asteroid status |
 | 112 | asteroid destroyed |
 | 120 / 121 | gem spawn / gem eaten |
-| 130 | collectible/weapon drop |
-| 141 / 147 / 150 / 155 | effects, upgrades, mines |
+| 130 | shot hits a station module |
+| 141 / 147 | gems banked at a place / a player's gems given to the team |
+| 150 | a ship is killed (who, by whom) |
+| 155 | a station module is destroyed |
 | 175 | weapons state |
-| 180–190 | collectibles & projectiles (status, pickup, explode) |
-| 200 / 201 | **bulk ship status** — every ship's position/health/score each tick (201 = survival). The authoritative world state. |
+| 181 / 182 / 186 | a shot hits something (182: one of a ship's pods, which is lost) |
+| 183 / 184 | collectible picked up / spawned |
+| 185 / 187 | projectile status / explosion |
+| 180 / 190 | 180: a ship's pods (how many mine, attack, defend, and their target); 190: explosion of a given size |
+| 200 / 201 | **bulk ship status** — every ship's radar place, ship, tier and score (201 = survival). Decoded below; no health in it. |
 | 205 / 206 / 207 | stations / wave / radar map |
-| 210 | (bulk, map data) |
-| 220 / 221 / 222 | aliens (status, hit, transform) |
+| 210 | asteroid respawn times by map cell |
+| 220 / 221 / 222 | aliens (status, hit, killed) |
 | 240 | chat line (per-player, text) |
 | 250 | player counts (this system / total) |
 | 255 | a batch wrapper: several inner packets concatenated, each re-fed to the same handler |
 
+## The server's speed (is it 120?)
+
+"120" in Starblast's Christmas notes is the **screen**: the card reads
+"Smoother on 120 Hz+ screens". From the client code:
+
+- **Match clock: 60 ticks a second.** The client's tick is
+  `round((now - start) / 1000 * 60)`, and each ship status carries the
+  server's tick, which `NFaW7D` compares with it directly (a status from a
+  later tick is held until the client's count gets there). A server ticking at
+  120 would run away from that count.
+- **Drawing: the screen's rate.** `Fluidite` (on by default; off with
+  `?fluidite=0` or `localStorage.fluidite = "0"`) places ships between ticks by
+  `alpha` and scales its easing to the frame time.
+- **Your controls: at most 60 a second** (one per tick), and about 10 while they
+  keep changing (the gap grows to 6 ticks). Faster controls holds the gap at 2
+  or 1 ticks: 30 or 60 a second at any screen rate. Our limiter never lets more
+  than 90 out in a second: the client's own notes say over ~120 gets an IP ban.
+- **Not known from code:** how often the server sends ship states, and whether
+  it acts on every control message. The panel's "Server:" line measures the
+  first in a live match.
+
+### Opcode 0, ship status (56 bytes)
+
+`+1` ship id, `+2` flags (1 alive, 2 thrust, bits 2–4 lives, 32/64 strafe),
+`+3` hue, **`+4` uint32 server clock in ms, `+8` uint32 server tick**, `+12`
+uint16 angle sent, `+14` uint16 ship code (low 10 bits) and flags, `+16`/`+20`
+x/y, `+24`/`+28` velocity, `+32` rotation, `+36` spin (float32s), `+40` stun,
+`+41` rank, `+42` shield, `+44` energy, `+46` gems (uint16s), `+48` score, `+52`
+upgrade levels (uint32s). Ticks per second = change in `+8` over change in `+4`.
+
 ## What this means for the client
 
-- **Everything that matters is server-authoritative**: your position, whether
-  a shot hit, your score, which team you're on, gem counts. The client is a
-  renderer plus an input sender. So our features split cleanly:
-  - **Possible** (read or redraw what the server already sends, or choose the
-    input we send): ESP, radar zoom, big radar, tags, low-poly, FOV, Aim
-    Assist, Auto-Strafe, Quick-buy, Auto Upgrade, Fast Respawn.
-  - **Not possible from the client**: anything the server decides and
-    re-checks. **Team lock** is the clear example — we can make the locked
-    team's button clickable and send `enter({team: N})`, but the server now
-    validates team membership and drops you onto an open team. No client
-    change overrides that.
-- **Where the server looks soft** (observations, not a to-do list): identity
-  is a random `localStorage` id, the trust score is self-reported, and the
-  anti-cheat is mostly the join proof-of-work. That's consistent with a fast
-  rewrite — the gameplay is validated, the account/identity edges are thin.
-  None of that changes what our own single, well-behaved client should do:
-  render honestly and send normal inputs.
+All of this is read from the client's code. What the server checks can't be
+seen from here, only guessed.
+
+- Our features read or redraw what the server already sends (ESP, radar, tags,
+  FOV) or choose the input we send (Aim Assist, Auto-Strafe, Quick-buy, Auto
+  Upgrade, Fast Respawn).
+- **Team lock:** we make the locked team's button clickable and the client sends
+  `enter({team: N})`. Reported from live matches (Dec 2026): the server puts you
+  on an open team instead, so it looks decided on the server.
 
 ## How to re-derive this after an update
 
@@ -152,7 +176,7 @@ holds. Find it again from:
 ## Worked example: opcode 200 / 201 (the ship status stream)
 
 The one to understand first — it's the authoritative "where is everyone"
-packet, sent many times a second (200 normally, 201 once survival starts),
+packet (200 normally, 201 once survival starts),
 and it's what our ESP, big radar and tags all read. It's deliberately coarse:
 **radar-resolution** positions for every ship at once, not full-precision
 local physics (that comes in the per-ship status sub-frames). Starblast runs
@@ -175,8 +199,7 @@ then N × 8-byte records, first at offset 2:
 
 So one record both places the ship on the map and gives its tier, exact ship
 type and score. The packing is tight: the score shares its 32-bit word with
-the ship model in the top byte, which caps score at 2^24 (~16.7M) — the kind
-of just-enough choice a fast rewrite makes.
+the ship model in the top byte, which caps score at 2^24 (~16.7M).
 
 Reading it (matches `tools`/the client's own `_aegis` decoder):
 

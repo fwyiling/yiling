@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Yiling Client
 // @namespace    yiling
-// @version      2.6.3
+// @version      2.6.4
 // @description  Starblast.io client: smoother frames, FOV zoom and wide view, full map radar with names, big radar, ESP, Aim Assist, Dodge Assist, Duel Pilot, combat hotkeys, auto upgrade, allies & enemies marks, low-poly gems and asteroids. \ opens the settings (with a guide).
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -1439,7 +1439,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1";
   }
   FXV.lightfx = LS("effets") === "0";
-  window.__studio = { version: "2.6.3", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.6.4", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
   var OL = new WeakMap(), OLS = [];
   CORE.whenClass(function(p) {
     return typeof p.getInstance === "function" && /new THREE\.Mesh\(this\.[\w$]+,/.test(String(p.getInstance));
@@ -1982,10 +1982,44 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       lv: b.length >= 56 ? dv.getUint32(52, true) : null
     };
     _synClock(_synStat[b[1]]);
+    _srvRate(_synStat[b[1]]);
     if (window.__synAimStat) try {
       window.__synAimStat(_synStat[b[1]]);
     } catch (e) {
     }
+  }
+  var _srvW = null, SRV = window.__studioServer = { ticks: 0, updates: 0, at: 0 };
+  function _srvRate(s) {
+    if (!(s.stime > 0)) return;
+    var W = _srvW;
+    if (!W || s.stime < W.t0 - 1e3 || s.stime - W.t1 > 2e3 || s.ts - W.at > 5e3) {
+      _srvW = { t0: s.stime, k0: s.tick, t1: s.stime, k1: s.tick, at: s.ts, n: {} };
+      return;
+    }
+    W.at = s.ts;
+    var c = W.n[s.id] || (W.n[s.id] = { last: 0, n: 0 });
+    if (s.stime > c.last) {
+      c.last = s.stime;
+      c.n++;
+    }
+    if (s.stime > W.t1) {
+      W.t1 = s.stime;
+      W.k1 = s.tick;
+    }
+    var d = W.t1 - W.t0;
+    if (d < 3e3) return;
+    var most = 0;
+    for (var k in W.n) if (W.n[k].n > most) most = W.n[k].n;
+    SRV.ticks = (W.k1 - W.k0) * 1e3 / d;
+    SRV.updates = most * 1e3 / d;
+    SRV.at = s.ts;
+    _srvW = { t0: W.t1, k0: W.k1, t1: W.t1, k1: W.k1, at: s.ts, n: {} };
+  }
+  function srvLine() {
+    var now = performance.now(), n = 0;
+    for (var i = 0; i < _ctlTimes.length; i++) if (now - _ctlTimes[i] < 1e3) n++;
+    if (!SRV.at || Date.now() - SRV.at > 1e4) return "Server speed: shown in a match";
+    return "Server: " + Math.round(SRV.ticks) + " ticks/s, " + Math.round(SRV.updates) + " ship updates/s \xB7 your controls: " + n + " sent/s";
   }
   var _synClkOff = null, _synClkAt = 0, _synClkOdd = 0, _synClkBad = false;
   function _synClock(s) {
@@ -11142,6 +11176,9 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       return {};
     }
   }
+  function ctlRateLabel() {
+    return LS("STUDIO_fastctl_cap") === "1" ? "60 a second" : "30 a second";
+  }
   function aimShotsLabel() {
     return aimCfg().autofire === "all" ? "Any shot (no limit)" : "Biggest shot when ready";
   }
@@ -11375,7 +11412,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       };
       return sec("Camera") + r("fov", "FOV zoom (mouse wheel \xB7 0 resets)") + r("wide", "Extended FOV view (zoomed out: more of the map)") + sec("Visuals") + r("nostars", "Remove stars") + r("esp", "ESP lines to other ships") + r("espboxes", "ESP boxes round the ships") + '<div class="option">ESP shows<button type="button" data-ext-espmode>' + (espNear() ? "Near me" : "Everyone") + '</button></div><div class="option">Near distance <span data-ext-espdist-v>' + espDist() + '</span><input type="range" min="20" max="400" step="10" value="' + espDist() + '" data-ext-espdist style="flex:0 0 46%"></div>' + r("saturate", "Saturated ship colours") + r("highcontrast", "High contrast ships (full colour)") + r("teamhl", "Team highlight (allies green, enemies yellow)") + r("tagextra", "Ship tags: energy bar and lives left") + r("tagzoomscale", "Ship tags grow as you zoom out") + r("selftag", "Your own ship tag above your ship") + r("home", "The home screen in the client's look (with the Discord)") + r("noship", "No 3D ship on the home screen") + `<div class="option">Your ship's finish (only you see it)<select data-ext-finish style="` + SEL_CSS + '">' + [["", "The game's own"], ["matrix", "MATRIX (digital rain)"], ["grid", "NEON GRID (scan band)"], ["glitch", "GLITCH (corrupted)"]].map(function(o) {
         return '<option value="' + o[0] + '"' + ((LS("STUDIO_finish") || "") === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
-      }).join("") + '</select></div><div class="option">Home background picture<span style="display:flex;gap:6px;align-items:center"><input type="text" spellcheck="false" placeholder="paste an image link" data-ext-bgurl style="width:min(220px,26vw)"><button type="button" data-ext-bgfile>From PC</button><button type="button" data-ext-bgclear>Clear</button></span></div><div class="option" data-ext-bgnote style="display:block;font-size:12px;opacity:.75">' + (LS("STUDIO_home_bg") ? "A picture is set." : "None: a plain dark background.") + "</div>" + r("survtimer", "Survival timer") + r("lbicons", "Ship icons on the leaderboard") + r("lowpoly", "Low poly gems and asteroids (fewer triangles; new ones)") + sec("Gameplay") + r("fastrespawn", "Fast respawn") + r("lowlatency", "Low input lag, experimental (next game load; off if the HUD smears)") + r("fastctl", "Faster controls: steering sent up to 30\xD7/s, not 10 (experimental)") + r("teamlock", "Team lock bypass (join closed teams)") + r("lowername", "Lowercase name (sent as you type it)") + (window.__TAURI__ ? r("record", "Record matches (to Videos\\Starblast)") : "") + '<div class="option">Allies &amp; enemies ([ opens the list)<button type="button" data-ext-marks>Open</button></div>' + sec("Radar") + r("radarzoom", "Full map radar") + r("radarnames", "Player names (with full map radar)") + r("radaricons", "Ship icons in place of dots") + r("radartier", "Tier tags on names") + r("bigradar", "Big radar over the screen (E shows / hides)") + sec("Combat") + r("aim", "Aim Assist while holding its key") + r("aimfire", "Aim Assist while firing") + '<div class="option">Aim Assist key<button type="button" data-ext-key>' + aimKey() + '</button></div><div class="option">Aim Assist shoots<button type="button" data-ext-aimshots>' + aimShotsLabel() + "</button></div>" + r("dodge", "Dodge Assist (steers out of enemy shots)") + duRows(row) + hkRows(row, sec);
+      }).join("") + '</select></div><div class="option">Home background picture<span style="display:flex;gap:6px;align-items:center"><input type="text" spellcheck="false" placeholder="paste an image link" data-ext-bgurl style="width:min(220px,26vw)"><button type="button" data-ext-bgfile>From PC</button><button type="button" data-ext-bgclear>Clear</button></span></div><div class="option" data-ext-bgnote style="display:block;font-size:12px;opacity:.75">' + (LS("STUDIO_home_bg") ? "A picture is set." : "None: a plain dark background.") + "</div>" + r("survtimer", "Survival timer") + r("lbicons", "Ship icons on the leaderboard") + r("lowpoly", "Low poly gems and asteroids (fewer triangles; new ones)") + sec("Gameplay") + r("fastrespawn", "Fast respawn") + r("lowlatency", "Low input lag, experimental (next game load; off if the HUD smears)") + r("fastctl", "Faster controls: steering sent more often than 10\xD7/s (experimental)") + '<div class="option">Faster controls: up to<button type="button" data-ext-ctlrate>' + ctlRateLabel() + '</button></div><div class="option" style="display:block;font-size:12px;opacity:.75" data-ext-srv>' + srvLine() + "</div>" + r("teamlock", "Team lock bypass (join closed teams)") + r("lowername", "Lowercase name (sent as you type it)") + (window.__TAURI__ ? r("record", "Record matches (to Videos\\Starblast)") : "") + '<div class="option">Allies &amp; enemies ([ opens the list)<button type="button" data-ext-marks>Open</button></div>' + sec("Radar") + r("radarzoom", "Full map radar") + r("radarnames", "Player names (with full map radar)") + r("radaricons", "Ship icons in place of dots") + r("radartier", "Tier tags on names") + r("bigradar", "Big radar over the screen (E shows / hides)") + sec("Combat") + r("aim", "Aim Assist while holding its key") + r("aimfire", "Aim Assist while firing") + '<div class="option">Aim Assist key<button type="button" data-ext-key>' + aimKey() + '</button></div><div class="option">Aim Assist shoots<button type="button" data-ext-aimshots>' + aimShotsLabel() + "</button></div>" + r("dodge", "Dodge Assist (steers out of enemy shots)") + duRows(row) + hkRows(row, sec);
     },
     bind: function(P) {
       hkBind(P);
@@ -11491,6 +11528,21 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         }
         if (edv) edv.textContent = ed.value;
       });
+      var cr = P.querySelector("[data-ext-ctlrate]");
+      if (cr) cr.addEventListener("click", function(e) {
+        e.preventDefault();
+        try {
+          localStorage.setItem("STUDIO_fastctl_cap", LS("STUDIO_fastctl_cap") === "1" ? "2" : "1");
+        } catch (x) {
+        }
+        cr.textContent = ctlRateLabel();
+      });
+      var sv = P.querySelector("[data-ext-srv]");
+      if (sv) (function upd() {
+        if (!sv.isConnected) return;
+        sv.textContent = srvLine();
+        setTimeout(upd, 1e3);
+      })();
       var as = P.querySelector("[data-ext-aimshots]");
       if (as) as.addEventListener("click", function(e) {
         e.preventDefault();

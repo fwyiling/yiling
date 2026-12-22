@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio
 // @namespace    syndicate
-// @version      2.6.3
+// @version      2.6.4
 // @description  Starblast for recording: the game exactly as it looks, with less work for the GPU. Optional (in the \ panel): FOV zoom and extended view, full map radar with names, leaderboard ship icons, ESP, ship colour highlights, no stars, fast respawn, team lock bypass, Aim Assist, join a custom game by its link, Leave Game in the menu.
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -742,7 +742,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
   FXV.lightfx = LS("effets") === "0";
-  window.__studio = { version: "2.6.3", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.6.4", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -1143,7 +1143,35 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       stime: dv.getUint32(4, true), lv: b.length >= 56 ? dv.getUint32(52, true) : null
     };
     _synClock(_synStat[b[1]]);
+    _srvRate(_synStat[b[1]]);
     if (window.__synAimStat) try { window.__synAimStat(_synStat[b[1]]); } catch (e) {}
+  }
+  // The server's own rate, from the stamps in its ship status packets (its
+  // clock in ms and its tick count): ticks a second is one over the other, so
+  // the trip here doesn't come into it. Updates a second: how many different
+  // states of one ship came in (the ship that got the most; ships far away
+  // may be sent less often). Worked out over 3 s of the server's clock.
+  var _srvW = null, SRV = window.__studioServer = { ticks: 0, updates: 0, at: 0 };
+  function _srvRate(s) {
+    if (!(s.stime > 0)) return;
+    var W = _srvW;
+    if (!W || s.stime < W.t0 - 1000 || s.stime - W.t1 > 2000 || s.ts - W.at > 5000) { _srvW = { t0: s.stime, k0: s.tick, t1: s.stime, k1: s.tick, at: s.ts, n: {} }; return; }
+    W.at = s.ts;
+    var c = W.n[s.id] || (W.n[s.id] = { last: 0, n: 0 });
+    if (s.stime > c.last) { c.last = s.stime; c.n++; }
+    if (s.stime > W.t1) { W.t1 = s.stime; W.k1 = s.tick; }
+    var d = W.t1 - W.t0;
+    if (d < 3000) return;
+    var most = 0; for (var k in W.n) if (W.n[k].n > most) most = W.n[k].n;
+    SRV.ticks = (W.k1 - W.k0) * 1000 / d; SRV.updates = most * 1000 / d; SRV.at = s.ts;
+    _srvW = { t0: W.t1, k0: W.k1, t1: W.t1, k1: W.k1, at: s.ts, n: {} };
+  }
+  // (and what this client sends: control messages in the last second)
+  function srvLine() {
+    var now = performance.now(), n = 0;
+    for (var i = 0; i < _ctlTimes.length; i++) if (now - _ctlTimes[i] < 1000) n++;
+    if (!SRV.at || Date.now() - SRV.at > 10000) return "Server speed: shown in a match";
+    return "Server: " + Math.round(SRV.ticks) + " ticks/s, " + Math.round(SRV.updates) + " ship updates/s · your controls: " + n + " sent/s";
   }
   // How old a ship's state really is: the least-delayed packets set the
   // offset between the server's clock and ours.
@@ -1464,7 +1492,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   // tick at a time up to 6 (100 ms), shrinking it only once they stop: about
   // 10 updates a second while you steer (a press of fire goes at once). With
   // the switch on the gap is held at STUDIO_fastctl_cap ticks (2: up to 30 a
-  // second). The method and its counter are found by their code (the names
+  // second; 1: up to 60, every tick; the panel picks). The method and its counter are found by their code (the names
   // change with the game's builds).
   (function fastControls() {
     var CORE = window.__perfCore;
@@ -8420,6 +8448,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   // ---- the \ panel's rows for these ----
   var AIM_CFG = "STUDIO_aim_cfg";
   function aimCfg() { try { return JSON.parse(LS(AIM_CFG) || "{}") || {}; } catch (e) { return {}; } }
+  function ctlRateLabel() { return LS("STUDIO_fastctl_cap") === "1" ? "60 a second" : "30 a second"; }
   function aimShotsLabel() { return aimCfg().autofire === "all" ? "Any shot (no limit)" : "Biggest shot when ready"; }
   function aimKey() { return String(LS("STUDIO_aim_key") || "q").toUpperCase(); }
   // the Combat hotkeys section: each a key and a switch, the Auto-Strafe
@@ -8586,7 +8615,9 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         sec("Gameplay") +
         r("fastrespawn", "Fast respawn") +
         r("lowlatency", "Low input lag, experimental (next game load; off if the HUD smears)") +
-        r("fastctl", "Faster controls: steering sent up to 30×/s, not 10 (experimental)") +
+        r("fastctl", "Faster controls: steering sent more often than 10×/s (experimental)") +
+        '<div class="option">Faster controls: up to<button type="button" data-ext-ctlrate>' + ctlRateLabel() + "</button></div>" +
+        '<div class="option" style="display:block;font-size:12px;opacity:.75" data-ext-srv>' + srvLine() + "</div>" +
         r("teamlock", "Team lock bypass (join closed teams)") +
         r("lowername", "Lowercase name (sent as you type it)") +
         (window.__TAURI__ ? r("record", "Record matches (to Videos\\Starblast)") : "") +
@@ -8705,6 +8736,14 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         try { localStorage.setItem("STUDIO_esp_dist", ed.value); } catch (x) {}
         if (edv) edv.textContent = ed.value;
       });
+      var cr = P.querySelector("[data-ext-ctlrate]");
+      if (cr) cr.addEventListener("click", function(e) {
+        e.preventDefault();
+        try { localStorage.setItem("STUDIO_fastctl_cap", LS("STUDIO_fastctl_cap") === "1" ? "2" : "1"); } catch (x) {}
+        cr.textContent = ctlRateLabel();
+      });
+      var sv = P.querySelector("[data-ext-srv]");
+      if (sv) (function upd() { if (!sv.isConnected) return; sv.textContent = srvLine(); setTimeout(upd, 1000); })();
       // aim assist shooting: the biggest shot once it's ready (the bar pays
       // for the whole volley), or any shot with no limit
       var as = P.querySelector("[data-ext-aimshots]");

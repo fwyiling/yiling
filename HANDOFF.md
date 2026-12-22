@@ -5,7 +5,7 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.6.3 (the app: 1.5.3, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.6.4 (the app: 1.5.4, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
@@ -70,6 +70,11 @@ Starblast's Christmas release rebuilt the game: three.js r187 now ships inline i
 - Leaderboard ship icons: the board's draw method was found by its source, and the class's `constructor` (the whole class's source) matched first. Every search over a class prototype now skips `constructor` (also the source patcher: saturated colours, the upgrade-bump fix).
 - Fast respawn: asks every second for 10 s (was 4 times 1.5 s apart), in case the server holds a respawn until its own wait is over.
 - Team lock bypass: the client side still works (a locked team's board stays clickable and the game sends `enter({team: <that team>})`), but Starblast's server now puts you on an open team instead. Not fixable from the client.
+
+### 2.6.4 (app 1.5.4)
+- Faster controls: a panel button picks 30 or 60 sends a second (`STUDIO_fastctl_cap` 2 or 1; 30 is the default, the switch itself stays off by default). Measured on the game's own send code at 60/144/240 Hz: off 10, 30, 60 a second. The 90 a second limiter still holds.
+- Panel line "Server: N ticks/s, N ship updates/s · your controls: N sent/s" (`_srvRate`, `window.__studioServer`): from the server clock and tick in its ship status packets over 3 s.
+- "120 fps" is the game's drawing on 120 Hz+ screens; the match clock is 60 ticks (docs/server-protocol.md).
 
 ## When Starblast re-obfuscates its code
 
