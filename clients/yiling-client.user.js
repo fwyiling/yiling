@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Yiling Client
 // @namespace    yiling
-// @version      2.6.0
+// @version      2.6.1
 // @description  Starblast.io client: smoother frames, FOV zoom and wide view, full map radar with names, big radar, ESP, Aim Assist, Dodge Assist, Duel Pilot, combat hotkeys, auto upgrade, allies & enemies marks, low-poly gems and asteroids. \ opens the settings (with a guide).
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -1430,15 +1430,30 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     offscreencull: { name: "Off-Screen Asteroid Culling", def: "1" },
     staticobj: { name: "Static Objects", def: "1" },
     nospin: { name: "Stop Spinning", def: "1" },
-    outlines: { name: "Ship outlines (ship hue)", def: "1" }
+    outlines: { name: "Ship outlines (ship hue)", def: "1" },
+    lightfx: { name: "Lighter explosions (the game's older ones; next match)", def: "0" }
   };
   var FXV = CORE.on;
   for (var fk in FX) {
     var fv = LS("STUDIO_fx_" + fk);
     FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1";
   }
-  window.__studio = { version: "2.6.0", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  FXV.lightfx = LS("effets") === "0";
+  window.__studio = { version: "2.6.1", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
   var OL = new WeakMap(), OLS = [];
+  CORE.whenClass(function(p) {
+    return typeof p.getInstance === "function" && /new THREE\.Mesh\(this\.[\w$]+,/.test(String(p.getInstance));
+  }, function(p) {
+    var gi = p.getInstance;
+    p.getInstance = function() {
+      var m = gi.apply(this, arguments);
+      try {
+        if (m && m.geometry) m.geometry.userData.ycNoOL = 1;
+      } catch (e) {
+      }
+      return m;
+    };
+  }, 6e5);
   CORE.onRender(function(scene, cam, I) {
     var T = window.THREE;
     if (!I || !I.world || !T || !T.MeshBasicMaterial) return;
@@ -1451,7 +1466,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           if (!o.isMesh || o.__stOL || OL.has(o) || !o.material || !o.geometry) return;
           var m = o.material;
           if (m.transparent === true || m.blending === T.AdditiveBlending) return;
-          if (/hedron/i.test(o.geometry.type || "")) return;
+          if (/hedron/i.test(o.geometry.type || "") || o.geometry.userData && o.geometry.userData.ycNoOL) return;
           if (!/^Mesh(Lambert|Phong|Standard|Basic)Material$/.test(m.type)) return;
           var hex = m.emissive && m.emissive.getHex() ? m.emissive.getHex() : m.color ? m.color.getHex() : 16777215;
           var ol = new T.Mesh(o.geometry, new T.MeshBasicMaterial({ color: hex, side: T.BackSide, depthWrite: false, transparent: true, opacity: 0.85 }));
@@ -1478,6 +1493,11 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     FXV[k] = on;
     try {
       localStorage.setItem("STUDIO_fx_" + k, on ? "1" : "0");
+    } catch (x) {
+    }
+    if (k === "lightfx") try {
+      if (on) localStorage.setItem("effets", "0");
+      else localStorage.removeItem("effets");
     } catch (x) {
     }
   }
@@ -1595,7 +1615,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   var TAB_IC = { "Game": "\u2699", "Performance": "\u26A1", "Camera": "\u25CE", "Visuals": "\u25C8", "Gameplay": "\u25B6", "GENESIS crossover": "\u2726", "Radar": "\u25C9", "Combat": "\u271C", "Combat hotkeys": "\u2328", "Guide": "?" };
   var TAB_SUB = {
     "Game": "The game's own settings, as in its Settings menu.",
-    "Performance": "Less work for your graphics card, the same picture. All on by default.",
+    "Performance": "Less work for your graphics card. For the most: Enhanced Graphics off (Game tab) gives the game's classic look, and Lighter explosions.",
     "Camera": "How far you see: mouse-wheel zoom and the wider view.",
     "Visuals": "What ships, tags, gems and the scoreboard show.",
     "Gameplay": "Respawn, controls, teams, your name" + (window.__TAURI__ ? ", recording" : "") + ".",
@@ -2814,6 +2834,18 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       "#yc-boot{box-sizing:border-box;width:min(600px,90%);margin:12px auto 4px;padding:8px 14px;min-height:112px;text-align:left;font-family:" + MONO + ";font-size:12.5px;line-height:1.5;color:#7dff9a;background:rgba(0,0,0,.7);border-left:2px solid " + C + "}",
       "#yc-boot .ok{color:" + C + "}#yc-boot .cur{display:inline-block;width:8px;height:14px;vertical-align:-2px;background:" + C + ";animation:ycBlink .9s steps(1) infinite}",
       "body:not(.yc-theme) #yc-boot{display:none}",
+      "body.yc-theme .sbc-chargement{--sbc-teinte:135!important;background:radial-gradient(ellipse at 50% 46%,rgba(0,40,12,.6),#000 70%)!important}",
+      "body.yc-theme .sbc-chargement .sbc-etoiles{filter:sepia(1) saturate(6) hue-rotate(68deg) brightness(.9)}",
+      "body.yc-theme .sbc-colonne:before{background:radial-gradient(closest-side,rgba(0,0,0,.85),rgba(0,0,0,.55) 55%,transparent)!important}",
+      "body.yc-theme .sbc-chargement .sbc-tete{font-family:" + MONO + "!important;color:" + M + "!important;letter-spacing:.35em}",
+      "body.yc-theme .sbc-chargement .textprogress,body.yc-theme .sbc-chargement .loading-text{font-family:" + MONO + "!important;font-size:clamp(17px,2.2vw,24px)!important;letter-spacing:.08em!important;color:" + C + "!important;text-shadow:0 0 10px rgba(0,255,65,.6)!important;white-space:nowrap}",
+      "body.yc-theme .sbc-chargement .textprogress:before,body.yc-theme .sbc-chargement .loading-text:before{content:'>\\00a0';color:" + M + "}",
+      "body.yc-theme .sbc-chargement .sbc-barre span{border-radius:0!important;background:rgba(0,255,65,.18)!important;box-shadow:none!important}",
+      "body.yc-theme .sbc-chargement .sbc-barre span:before,body.yc-theme .sbc-chargement .sbc-barre span:after{background:" + C + "!important;box-shadow:0 0 10px " + C + "!important;border-radius:0!important}",
+      "body.yc-theme .sbc-chargement .sbc-conseil{font-family:" + MONO + "!important;color:#7dff9a!important;letter-spacing:.04em}",
+      "body.yc-theme .sbc-chargement .tutorial,body.yc-theme .sbc-chargement .tutorial *{font-family:" + MONO + "!important;color:#7dff9a!important;border-color:rgba(0,255,65,.45)!important}",
+      "body.yc-theme .sbc-chargement .mouse-left{background:rgba(0,255,65,.22)!important;color:#c8ffd4!important}",
+      "body.yc-theme .sbc-chargement #yc-boot{width:min(560px,88vw);margin:6px auto 0;min-height:0;background:rgba(0,0,0,.6)}",
       "body.yc-theme .modal{background:" + SCAN + ",#000!important;border:1px solid rgba(0,255,65,.7)!important;border-radius:0!important;box-shadow:0 0 0 1px #000,0 0 24px rgba(0,255,65,.3)!important;clip-path:" + CUT + "}",
       "body.yc-theme .modal .header{background:rgba(0,255,65,.08)!important;border-bottom:1px solid rgba(0,255,65,.4)!important}",
       "body.yc-theme .modal .modaltitle{font-family:" + HEAD + "!important;letter-spacing:.12em;color:#c8ffd4!important;text-shadow:0 0 10px rgba(0,255,65,.6)!important}",
@@ -3025,17 +3057,28 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
     }, 700);
     var BOOT = ["BOOT \0NAME ...", "LOADING PILOT PROFILE: " + USER + " ...", "CALIBRATING AIM ASSIST + DODGE ...", "SYNCING RADAR ARRAY ...", "LINKING TO SECTOR ...", "LAUNCH WINDOW OPEN"], boot = null, bootAt = 0, bootN = 0;
+    function shownLoader() {
+      var all = document.querySelectorAll(".gameloader");
+      for (var i = 0; i < all.length; i++) {
+        var g = all[i];
+        if (g.getClientRects().length && getComputedStyle(g).display !== "none" && getComputedStyle(g).visibility !== "hidden") return g;
+      }
+      return null;
+    }
     function bootTick() {
-      var gl = document.querySelector(".gameloader"), showing = gl && gl.offsetParent && featOn("home");
+      var gl = shownLoader(), showing = gl && featOn("home");
       if (!showing) {
         bootN = 0;
         return;
       }
-      if (!boot || !boot.isConnected) {
-        boot = document.createElement("div");
-        boot.id = "yc-boot";
-        var tp = gl.querySelector(".textprogress");
-        gl.insertBefore(boot, tp ? tp.nextSibling : gl.firstChild);
+      if (!boot || !boot.isConnected || !gl.contains(boot)) {
+        if (!boot) {
+          boot = document.createElement("div");
+          boot.id = "yc-boot";
+        }
+        var col = gl.querySelector(".sbc-colonne"), bar = col && col.querySelector(".sbc-barre"), tp = gl.querySelector(".textprogress");
+        if (col) col.insertBefore(boot, bar ? bar.nextSibling : null);
+        else gl.insertBefore(boot, tp ? tp.nextSibling : gl.firstChild);
         bootN = 0;
       }
       if (bootN === 0) bootAt = Date.now();
@@ -3059,7 +3102,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         var on = featOn("home");
         if (!document.body) return;
         var pl = document.getElementById("player"), home = on && !!pl && !pl.classList.contains("hide") && pl.getClientRects().length > 0 && getComputedStyle(pl).visibility !== "hidden";
-        var gl = document.querySelector(".gameloader"), loading = on && !home && !!gl && !!gl.offsetParent;
+        var loading = on && !home && !!shownLoader();
         document.body.classList.toggle("yc-home", home);
         document.body.classList.toggle("yc-theme", on);
         if (on && !css) {
@@ -3249,28 +3292,21 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
     }
     function find(g) {
-      var seen = [], hit = null;
-      (function walk(o, d) {
-        if (hit || !o || typeof o !== "object" || d > 6 || seen.indexOf(o) >= 0) return;
-        if (o.isObject3D || o instanceof Node) return;
-        seen.push(o);
-        if (typeof o.follow === "function" && typeof o.wantedCode === "function" && typeof o.createModel === "function") {
-          hit = o;
-          return;
+      for (var k in g) {
+        var v;
+        try {
+          v = g[k];
+        } catch (e) {
+          continue;
         }
-        for (var k in o) {
-          try {
-            var v = o[k];
-            if (v && typeof v === "object") walk(v, d + 1);
-          } catch (e) {
-          }
-        }
-      })(g, 0);
-      return hit;
+        var sh = v && typeof v === "object" ? v.epure_ship : null;
+        if (sh && typeof sh.follow === "function" && typeof sh.wantedCode === "function") return sh;
+      }
+      return null;
     }
     var iv = setInterval(function() {
       try {
-        if (done || ++tries > 120) {
+        if (done || ++tries > 600) {
           clearInterval(iv);
           return;
         }
@@ -7711,6 +7747,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
                 pick = e;
               }
             });
+            if (!pick && A.lock == null && A.userFire && !A.keyHeld && C.targets !== "screen") pick = snapPick(me, list, R) || null;
             if (user) {
               var want = pick && pick.s.id !== A.lock ? pick.s.id : null;
               if (A.lock != null && C.targets === "screen") want = null;

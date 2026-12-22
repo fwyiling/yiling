@@ -5,7 +5,7 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.6.0 (the app: 1.5.0, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.6.1 (the app: 1.5.1, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
@@ -53,6 +53,12 @@ Starblast's Christmas release rebuilt the game: three.js r187 now ships inline i
 - The new home screen: `#player` is fixed-positioned (so "shown" is `getClientRects()`, not `offsetParent`). The theme covers its pieces (`.sbe-haut` INVITE FRIENDS / MENU under the HUD bar, `.sbe-modes` tabs, PLAY's `::before` face and `::after` shine, `.sbe-lueur` glow, `.sbe-conseils` tips, `.sbe-modding`, `.sbe-atelier` ECP card, the MENU panel `#sbe-menu` with the client's settings / guide / Discord entries `#yc-menu`); the Christmas card (`.sbn-carte`) is hidden under the theme; the logo sits on its own (`#yc-logo.yc-fixed`) where the 3D ship was.
 - No 3D ship (`STUDIO_noship`, default on, at the user's ask): the showcase (methods `follow`, `wantedCode`, `createModel`, `pose`; not a global, so found by walking the game object, then its class patched) keeps running all its steps (the game reads its model: releasing it broke `pose` and PLAY) and its `pivot` is set hidden after `follow` and `pose`, so three.js doesn't draw it.
 - The app: built without a feature (the plain client on the game's own three.js), under the r124 app's config so 1.5.0 installs over the r124 app. The r124 / r187 swap builds (`tools/build-r124.js`, `build-r159.js`, `build-modern.js`, the compat layers) were for the old r85 page; they're kept but no longer fit the game.
+
+### 2.6.1 (app 1.5.1)
+- Aim Assist while firing: with no enemy within the cone of the cursor and no lock, it takes the nearest enemy in reach (Q's pick) instead of nothing.
+- Lag: Ship outlines skipped asteroids by their old IcosahedronGeometry type; the new ones are BufferGeometry, so every asteroid got an outline copy (400+ extra meshes). Meshes from any model class whose `getInstance` makes `new THREE.Mesh(this.<geometry>, ...)` (asteroids, snowballs) are marked `geometry.userData.ycNoOL`. The menu-ship finder walked the whole game object every second (~100 ms each); it now reads the scene's `epure_ship` directly.
+- Performance tab: "Lighter explosions" sets the game's own `localStorage.effets = "0"` (its 2026-12 explosions off, next match); the tab's note points at Enhanced Graphics (the game's `new_design`) in the Game tab for the classic, lighter look.
+- Loading screen: the new loader is `.gameloader.sbc-chargement` (fixed, so "shown" is `getClientRects()`; there can be two `.gameloader`s): its hue (`--sbc-teinte`) forced green, the warp stars filtered green, terminal type, the boot log inside `.sbc-colonne` under `.sbc-barre`.
 
 ## When Starblast re-obfuscates its code
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio
 // @namespace    syndicate
-// @version      2.6.0
+// @version      2.6.1
 // @description  Starblast for recording: the game exactly as it looks, with less work for the GPU. Optional (in the \ panel): FOV zoom and extended view, full map radar with names, leaderboard ship icons, ESP, ship colour highlights, no stars, fast respawn, team lock bypass, Aim Assist, join a custom game by its link, Leave Game in the menu.
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -734,16 +734,31 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     offscreencull: { name: "Off-Screen Asteroid Culling", def: "1" },
     staticobj:     { name: "Static Objects", def: "1" },
     nospin:        { name: "Stop Spinning", def: "1" },
-    outlines:      { name: "Ship outlines (ship hue)", def: "1" }
+    outlines:      { name: "Ship outlines (ship hue)", def: "1" },
+    // (the game's own switch, its localStorage "effets": "0" turns off the
+    // 2026-12 explosions; from the next match)
+    lightfx:       { name: "Lighter explosions (the game's older ones; next match)", def: "0" }
   };
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
-  window.__studio = { version: "2.6.0", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  FXV.lightfx = LS("effets") === "0";
+  window.__studio = { version: "2.6.1", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
   // see-through parts skipped. New ships are picked up every 2 s.
   var OL = new WeakMap(), OLS = [];
+  // (2.6.1: since the 2026-12 rewrite asteroids and snowballs aren't
+  // icosahedron geometry any more; their models' meshes are marked as made,
+  // so outlines stay on ships: 400 outlined asteroids doubled their drawing)
+  CORE.whenClass(function(p) { return typeof p.getInstance === "function" && /new THREE\.Mesh\(this\.[\w$]+,/.test(String(p.getInstance)); }, function(p) {
+    var gi = p.getInstance;
+    p.getInstance = function() {
+      var m = gi.apply(this, arguments);
+      try { if (m && m.geometry) m.geometry.userData.ycNoOL = 1; } catch (e) {}
+      return m;
+    };
+  }, 600000);
   CORE.onRender(function(scene, cam, I) {
     var T = window.THREE; if (!I || !I.world || !T || !T.MeshBasicMaterial) return;
     if (FXV.outlines && I.olAt !== I.at) {
@@ -753,7 +768,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         g.traverse(function(o) {
           if (!o.isMesh || o.__stOL || OL.has(o) || !o.material || !o.geometry) return;
           var m = o.material; if (m.transparent === true || m.blending === T.AdditiveBlending) return;
-          if (/hedron/i.test(o.geometry.type || "")) return;
+          if (/hedron/i.test(o.geometry.type || "") || o.geometry.userData && o.geometry.userData.ycNoOL) return;
           if (!/^Mesh(Lambert|Phong|Standard|Basic)Material$/.test(m.type)) return;
           var hex = m.emissive && m.emissive.getHex() ? m.emissive.getHex() : m.color ? m.color.getHex() : 0xffffff;
           var ol = new T.Mesh(o.geometry, new T.MeshBasicMaterial({ color: hex, side: T.BackSide, depthWrite: false, transparent: true, opacity: .85 }));
@@ -768,6 +783,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     ALLOFF = null; window.__studio.allOff = false;
     if (k === "gov") { CORE.setGov(on, true); return; }
     FXV[k] = on; try { localStorage.setItem("STUDIO_fx_" + k, on ? "1" : "0"); } catch (x) {}
+    if (k === "lightfx") try { if (on) localStorage.setItem("effets", "0"); else localStorage.removeItem("effets"); } catch (x) {}
   }
   // ] : every Studio change off, and ] again: back to what was on before
   var ALLOFF = null;
@@ -865,7 +881,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   var TAB_IC = { "Game": "\u2699", "Performance": "\u26a1", "Camera": "\u25ce", "Visuals": "\u25c8", "Gameplay": "\u25b6", "GENESIS crossover": "\u2726", "Radar": "\u25c9", "Combat": "\u271c", "Combat hotkeys": "\u2328", "Guide": "?" };
   var TAB_SUB = {
     "Game": "The game's own settings, as in its Settings menu.",
-    "Performance": "Less work for your graphics card, the same picture. All on by default.",
+    "Performance": "Less work for your graphics card. For the most: Enhanced Graphics off (Game tab) gives the game's classic look, and Lighter explosions.",
     "Camera": "How far you see: mouse-wheel zoom and the wider view.",
     "Visuals": "What ships, tags, gems and the scoreboard show.",
     "Gameplay": "Respawn, controls, teams, your name" + (window.__TAURI__ ? ", recording" : "") + ".",
@@ -1939,6 +1955,21 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       "#yc-boot{box-sizing:border-box;width:min(600px,90%);margin:12px auto 4px;padding:8px 14px;min-height:112px;text-align:left;font-family:" + MONO + ";font-size:12.5px;line-height:1.5;color:#7dff9a;background:rgba(0,0,0,.7);border-left:2px solid " + C + "}",
       "#yc-boot .ok{color:" + C + "}#yc-boot .cur{display:inline-block;width:8px;height:14px;vertical-align:-2px;background:" + C + ";animation:ycBlink .9s steps(1) infinite}",
       "body:not(.yc-theme) #yc-boot{display:none}",
+      // the new loader (2026-12, .sbc-chargement: warp stars, a column with
+      // the mode, the text, a 3-part bar, a tip; the mouse guide under):
+      // black and green, the stars green, the boot log under the bar
+      "body.yc-theme .sbc-chargement{--sbc-teinte:135!important;background:radial-gradient(ellipse at 50% 46%,rgba(0,40,12,.6),#000 70%)!important}",
+      "body.yc-theme .sbc-chargement .sbc-etoiles{filter:sepia(1) saturate(6) hue-rotate(68deg) brightness(.9)}",
+      "body.yc-theme .sbc-colonne:before{background:radial-gradient(closest-side,rgba(0,0,0,.85),rgba(0,0,0,.55) 55%,transparent)!important}",
+      "body.yc-theme .sbc-chargement .sbc-tete{font-family:" + MONO + "!important;color:" + M + "!important;letter-spacing:.35em}",
+      "body.yc-theme .sbc-chargement .textprogress,body.yc-theme .sbc-chargement .loading-text{font-family:" + MONO + "!important;font-size:clamp(17px,2.2vw,24px)!important;letter-spacing:.08em!important;color:" + C + "!important;text-shadow:0 0 10px rgba(0,255,65,.6)!important;white-space:nowrap}",
+      "body.yc-theme .sbc-chargement .textprogress:before,body.yc-theme .sbc-chargement .loading-text:before{content:'>\\00a0';color:" + M + "}",
+      "body.yc-theme .sbc-chargement .sbc-barre span{border-radius:0!important;background:rgba(0,255,65,.18)!important;box-shadow:none!important}",
+      "body.yc-theme .sbc-chargement .sbc-barre span:before,body.yc-theme .sbc-chargement .sbc-barre span:after{background:" + C + "!important;box-shadow:0 0 10px " + C + "!important;border-radius:0!important}",
+      "body.yc-theme .sbc-chargement .sbc-conseil{font-family:" + MONO + "!important;color:#7dff9a!important;letter-spacing:.04em}",
+      "body.yc-theme .sbc-chargement .tutorial,body.yc-theme .sbc-chargement .tutorial *{font-family:" + MONO + "!important;color:#7dff9a!important;border-color:rgba(0,255,65,.45)!important}",
+      "body.yc-theme .sbc-chargement .mouse-left{background:rgba(0,255,65,.22)!important;color:#c8ffd4!important}",
+      "body.yc-theme .sbc-chargement #yc-boot{width:min(560px,88vw);margin:6px auto 0;min-height:0;background:rgba(0,0,0,.6)}",
       // the game's own windows (ECP, leaderboard, modding, its settings): the
       // theme's frame, and what's inside in green
       "body.yc-theme .modal{background:" + SCAN + ",#000!important;border:1px solid rgba(0,255,65,.7)!important;border-radius:0!important;box-shadow:0 0 0 1px #000,0 0 24px rgba(0,255,65,.3)!important;clip-path:" + CUT + "}",
@@ -2069,10 +2100,21 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     }
     setInterval(function() { try { if (featOn("home")) menuEntries(); } catch (e) {} }, 700);
     var BOOT = ["BOOT " + "\u0000NAME" + " ...", "LOADING PILOT PROFILE: " + USER + " ...", "CALIBRATING AIM ASSIST + DODGE ...", "SYNCING RADAR ARRAY ...", "LINKING TO SECTOR ...", "LAUNCH WINDOW OPEN"], boot = null, bootAt = 0, bootN = 0;
+    function shownLoader() {
+      var all = document.querySelectorAll(".gameloader");
+      for (var i = 0; i < all.length; i++) { var g = all[i]; if (g.getClientRects().length && getComputedStyle(g).display !== "none" && getComputedStyle(g).visibility !== "hidden") return g; }
+      return null;
+    }
     function bootTick() {
-      var gl = document.querySelector(".gameloader"), showing = gl && gl.offsetParent && featOn("home");
+      var gl = shownLoader(), showing = gl && featOn("home");
       if (!showing) { bootN = 0; return; }
-      if (!boot || !boot.isConnected) { boot = document.createElement("div"); boot.id = "yc-boot"; var tp = gl.querySelector(".textprogress"); gl.insertBefore(boot, tp ? tp.nextSibling : gl.firstChild); bootN = 0; }
+      if (!boot || !boot.isConnected || !gl.contains(boot)) {
+        if (!boot) { boot = document.createElement("div"); boot.id = "yc-boot"; }
+        // (the new loader: in its column, under the bar; the old: under the text)
+        var col = gl.querySelector(".sbc-colonne"), bar = col && col.querySelector(".sbc-barre"), tp = gl.querySelector(".textprogress");
+        if (col) col.insertBefore(boot, bar ? bar.nextSibling : null); else gl.insertBefore(boot, tp ? tp.nextSibling : gl.firstChild);
+        bootN = 0;
+      }
       if (bootN === 0) bootAt = Date.now();
       var n = Math.min(BOOT.length, 1 + Math.floor((Date.now() - bootAt) / 420));
       if (n === bootN) return;
@@ -2088,7 +2130,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         // (the home screen: the name box and PLAY showing)
         var pl = document.getElementById("player"), home = on && !!pl && !pl.classList.contains("hide") && pl.getClientRects().length > 0 && getComputedStyle(pl).visibility !== "hidden";
         // (and the loading screen: the background and the bar behind it too)
-        var gl = document.querySelector(".gameloader"), loading = on && !home && !!gl && !!gl.offsetParent;
+        var loading = on && !home && !!shownLoader();
         document.body.classList.toggle("yc-home", home);
         document.body.classList.toggle("yc-theme", on);
         if (on && !css) { css = document.createElement("style"); css.id = "yc-home-css"; css.textContent = CSS; (document.head || document.documentElement).appendChild(css); }
@@ -2200,7 +2242,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   // builds its model, pose() turns it every frame). With this on, its holder
   // is hidden after each (not drawn at all).
   // (the showcase class isn't a global the class watcher sees: its live
-  // object is looked for from the game object until found, and its class
+  // object is looked for on the game's scene until found, and its class
   // patched)
   (function noMenuShip() {
     var done = false, tries = 0;
@@ -2220,20 +2262,19 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         P.pose = function() { var r = pose.apply(this, arguments); if (this.pivot && featOn("noship")) this.pivot.visible = false; return r; };
       }
     }
+    // (it's the menu scene's epure_ship: one look at the game's direct
+    // members, no walking; 2.6.1: the walk took ~100 ms a try)
     function find(g) {
-      var seen = [], hit = null;
-      (function walk(o, d) {
-        if (hit || !o || typeof o !== "object" || d > 6 || seen.indexOf(o) >= 0) return;
-        if (o.isObject3D || o instanceof Node) return;
-        seen.push(o);
-        if (typeof o.follow === "function" && typeof o.wantedCode === "function" && typeof o.createModel === "function") { hit = o; return; }
-        for (var k in o) { try { var v = o[k]; if (v && typeof v === "object") walk(v, d + 1); } catch (e) {} }
-      })(g, 0);
-      return hit;
+      for (var k in g) {
+        var v; try { v = g[k]; } catch (e) { continue; }
+        var sh = v && typeof v === "object" ? v.epure_ship : null;
+        if (sh && typeof sh.follow === "function" && typeof sh.wantedCode === "function") return sh;
+      }
+      return null;
     }
     var iv = setInterval(function() {
       try {
-        if (done || ++tries > 120) { clearInterval(iv); return; }
+        if (done || ++tries > 600) { clearInterval(iv); return; }
         var g = getGS(); if (!g) return;
         var S = find(g);
         if (!S) return;
@@ -5397,6 +5438,9 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               if (e.s.id === A.lock) sc -= 15;
               if (sc < ps) { ps = sc; pick = e; }
             });
+            // firing with no one near the cursor: the nearest enemy in reach,
+            // as Q picks (2.6.1: the cone alone missed too often)
+            if (!pick && A.lock == null && A.userFire && !A.keyHeld && C.targets !== "screen") pick = snapPick(me, list, R) || null;
             // confirm: the same ship has to stay picked for the confirm time; a
             // locked ship is only swapped for one the cursor sits on that long
             if (user) {
