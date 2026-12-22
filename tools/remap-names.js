@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// When Starblast changes its game code, this renames the game's IlO01-style
-// names in the client to match.
+// When Starblast changes its game code, this renames the game's scrambled
+// names in the client to match. Two styles so far: IlO01 (five of I l O 0 1,
+// to 2026-12-22) and six letters and digits with at least one digit
+// (OfZq5G, JD3jEd; from the 2026-12-22 evening release); both are read.
 //
 //   node tools/remap-names.js <old game page> <new game page> [client files...]
 //
@@ -32,7 +34,7 @@ function gameScript(f) {
   return best;
 }
 const pa = fs.readFileSync(oldF, "utf8"), pb = fs.readFileSync(newF, "utf8");
-const ID = /[A-Za-z_$][\w$]*/g, OBF = /^[IlO][IlO01]{4}$/;
+const ID = /[A-Za-z_$][\w$]*/g, OBF = { test: v => /^[IlO][IlO01]{4}$/.test(v) || /^(?=[\w$]*\d)[A-Za-z$][A-Za-z0-9$]{5,6}$/.test(v) && /[A-Za-z]/.test(v) };
 let map = null, how = "";
 // 1. strict
 (function strict() {
@@ -83,9 +85,10 @@ console.log(changed.length + " game names renamed, " + how);
 const oldNames = new Set(gameScript(oldF).match(ID).filter(t => OBF.test(t)));
 for (const f of clients) {
   const s = fs.readFileSync(f, "utf8"), used = {}, missing = {};
-  const out = s.replace(/\b[IlO][IlO01]{4}\b/g, n => {
-    if (!oldNames.has(n)) return n;
-    if (!map[n]) { missing[n] = 1; return n; }
+  const newNames = new Set(gameScript(newF).match(ID));
+  const out = s.replace(/[A-Za-z_$][\w$]*/g, n => {
+    if (!OBF.test(n) || !oldNames.has(n)) return n;
+    if (!map[n]) { if (!newNames.has(n)) missing[n] = 1; return n; }
     if (map[n] !== n) used[n] = map[n];
     return map[n];
   });

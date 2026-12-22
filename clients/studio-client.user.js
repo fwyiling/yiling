@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio
 // @namespace    syndicate
-// @version      2.6.1
+// @version      2.6.2
 // @description  Starblast for recording: the game exactly as it looks, with less work for the GPU. Optional (in the \ panel): FOV zoom and extended view, full map radar with names, leaderboard ship icons, ESP, ship colour highlights, no stars, fast respawn, team lock bypass, Aim Assist, join a custom game by its link, Leave Game in the menu.
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -702,7 +702,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   // cullScale) from the camera has its model updated every 6th frame.
   CORE.whenClass(function(p) {
     var names = Object.getOwnPropertyNames(p);
-    for (var i = 0; i < names.length; i++) { var d = Object.getOwnPropertyDescriptor(p, names[i]); if (!d || typeof d.value !== "function") continue; var s = String(d.value); if (s.indexOf("rotation_period") >= 0 && s.indexOf("this.pop<15") >= 0 && /this\.[\w$]+\.rotation\.y=\w+%this\.rotation_period/.test(s)) { p.__pcCullName = names[i]; return true; } }
+    for (var i = 0; i < names.length; i++) { var d = Object.getOwnPropertyDescriptor(p, names[i]); if (!d || typeof d.value !== "function" || names[i] === "constructor") continue; var s = String(d.value); if (s.indexOf("rotation_period") >= 0 && s.indexOf("this.pop<15") >= 0 && /this\.[\w$]+\.rotation\.y=\w+%this\.rotation_period/.test(s)) { p.__pcCullName = names[i]; return true; } }
     return false;
   }, function(p) {
     var k = p.__pcCullName, o = p[k], mp = /this\.([\w$]+)\.rotation\.y=\w+%this\.rotation_period/.exec(String(o))[1];
@@ -742,7 +742,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
   FXV.lightfx = LS("effets") === "0";
-  window.__studio = { version: "2.6.1", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.6.2", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -1333,7 +1333,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     if (_hashTrusted && /^#\d+/.test(location.hash)) return true;
     if (_aegisWS && _aegisWS.readyState === 1 && document.querySelector("canvas")) return true;
     try {
-      var ex = window.module && window.module.exports && window.module.exports.settings;
+      var ex = window.__sbGameObj ? { g: window.__sbGameObj } : window.module && window.module.exports && window.module.exports.settings;
       if (ex) for (var k in ex) {
         var g = ex[k];
         if (g && g.pending_respawn && "player_name" in g) return true;
@@ -1471,10 +1471,10 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     if (!CORE || !CORE.whenClass) return;
     function cap() { var c = parseInt(LS("STUDIO_fastctl_cap"), 10); return c >= 1 && c <= 6 ? c : 2; }
     CORE.whenClass(function(p) {
-      return Object.getOwnPropertyNames(p).some(function(n) { var f; try { f = p[n]; } catch (e) { return false; } return typeof f === "function" && /previous_shoot/.test(String(f)) && /=Math\.min\(6,this\.[\w$]+\+1\)/.test(String(f)); });
+      return Object.getOwnPropertyNames(p).some(function(n) { var f; if (n === "constructor") return false; try { f = p[n]; } catch (e) { return false; } return typeof f === "function" && /previous_shoot/.test(String(f)) && /=Math\.min\(6,this\.[\w$]+\+1\)/.test(String(f)); });
     }, function(P) {
       Object.getOwnPropertyNames(P).forEach(function(n) {
-        var f = P[n], src = typeof f === "function" ? String(f) : "", m = /previous_shoot/.test(src) && /this\.([\w$]+)=Math\.min\(6,this\.\1\+1\)/.exec(src);
+        var f = P[n], src = typeof f === "function" && n !== "constructor" ? String(f) : "", m = /previous_shoot/.test(src) && /this\.([\w$]+)=Math\.min\(6,this\.\1\+1\)/.exec(src);
         if (!m) return;
         var k = m[1];
         P[n] = function() {
@@ -1792,10 +1792,30 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   })();
   // </app-only>
   window.__SB_GAME__ = null;
+  // (2.6.2: the 2026-12-22 evening release no longer leaves the game in
+  // module.exports, nor as a global. It's caught as it's made: its
+  // constructor sets using_gamepad, which a one-time setter on
+  // Object.prototype sees, keeps as the object's own property, and, on the
+  // object with startPrivateGame (the game), records. A setter there before
+  // this one is still called.)
+  (function catchGame() {
+    try {
+      var prev = Object.getOwnPropertyDescriptor(Object.prototype, "using_gamepad");
+      Object.defineProperty(Object.prototype, "using_gamepad", {
+        configurable: true,
+        get: prev && prev.get ? prev.get : function() { return undefined; },
+        set: function(v) {
+          if (prev && prev.set) { try { prev.set.call(this, v); } catch (e) {} }
+          else Object.defineProperty(this, "using_gamepad", { value: v, writable: true, enumerable: true, configurable: true });
+          try { if (typeof this.startPrivateGame === "function") window.__sbGameObj = this; } catch (e) {}
+        }
+      });
+    } catch (e) {}
+  })();
   setInterval(function() {
     try {
-      var s = window.module && window.module.exports && window.module.exports.settings;
-      if (!s) return;
+      var s = window.module && window.module.exports && window.module.exports.settings || {}, go = window.__sbGameObj;
+      if (go) s = { g: go };
       for (var k in s) {
         var obj = s[k];
         if (!obj || !obj.mode || !obj.display || !obj.names || typeof obj.size !== "number") continue;
@@ -2495,7 +2515,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       var p = Object.getPrototypeOf(wb);
       Object.getOwnPropertyNames(p).some(function(n) {
         var f; try { f = p[n]; } catch (e) { return false; }
-        if (typeof f !== "function") return false;
+        if (typeof f !== "function" || n === "constructor") return false;
         var s = Function.prototype.toString.call(f), m = s.indexOf("guided") >= 0 && s.match(/\]\.type\.(\w+)/);
         if (m) { A.flag = m[1]; return true; }
         return false;
@@ -2738,6 +2758,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     try {
       var sb = window.__SB_GAME__;
       if (sb && sb.mode && sb.names && "player_name" in sb) return sb;
+      var go = window.__sbGameObj;
+      if (go && go.mode && go.names && "player_name" in go) return go;
     } catch (e) {}
     try {
       var ex = window.module && window.module.exports;
@@ -2824,7 +2846,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   setInterval(function() {
     if (!featOn("fastrespawn")) return;
     try {
-      var s = window.module && window.module.exports && window.module.exports.settings, pending = false;
+      var s = window.__sbGameObj ? { g: window.__sbGameObj } : window.module && window.module.exports && window.module.exports.settings, pending = false;
       if (!s) return;
       for (var k in s) { var g = s[k]; if (g && g.pending_respawn && "player_name" in g) { pending = true; break; } }
       if (!pending) { _fastResp.n = 0; return; }
@@ -3049,7 +3071,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       var keys = Object.getOwnPropertyNames(cls.prototype);
       for (var i = 0; i < keys.length; i++) {
         var d = Object.getOwnPropertyDescriptor(cls.prototype, keys[i]);
-        if (d && typeof d.value === 'function' && squash(d.value.toString()).indexOf(needle) !== -1) return keys[i];
+        // (not the constructor: in a class its source is the whole class)
+        if (keys[i] !== 'constructor' && d && typeof d.value === 'function' && squash(d.value.toString()).indexOf(needle) !== -1) return keys[i];
       }
       return null;
     }
@@ -4097,7 +4120,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               var hl = teamColor(this), T = window.THREE;
               if (hl != null && T && T.MeshPhongMaterial) { this.material = new T.MeshPhongMaterial({ color: hl, emissive: darken(hl), specular: 0x111111, shininess: 10 }); return; }
               var r = n !== "buildFullColorMaterial" && featOn("highcontrast") ? full.apply(this, arguments) : orig.apply(this, arguments);
-              var m = this.material, H = window.Ol0O1;
+              var m = this.material, H = window.yU9wJV;
               if (featOn("saturate") && m && m.emissive && m.emissive.setHex && typeof this.hue === "number" && H && typeof H.hsvToRgbHex === "function") m.emissive.setHex(H.hsvToRgbHex(this.hue, 1, 1));
               return r;
             } finally { this.__stMat = 0; }
@@ -4112,7 +4135,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       function norm(s) { return String(s || "").replace(/(…|\.\.\.)\s*$/, "").replace(/\s+/g, " ").trim().toLowerCase(); }
       function shipIcon(code) {
         if (!iconOwner) {
-          if (window.Il1l0 && typeof window.Il1l0.getShipIcon === "function") iconOwner = window.Il1l0;
+          if (window.fFH5iu && typeof window.fFH5iu.getShipIcon === "function") iconOwner = window.fFH5iu;
           else if (Date.now() - iconAt > 3000) {
             iconAt = Date.now();
             for (var k in window) {
@@ -4339,13 +4362,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
       // the ships the game is drawing this frame, by id
       function drawnShips() {
-        var g = getGS(), sc = g && g.O1IlI, w = sc && sc.IlI0I, out = {}, list = w && Array.isArray(w.ships) ? w.ships : [];
+        var g = getGS(), sc = g && g.CS0n4r, w = sc && sc.h5bGDM, out = {}, list = w && Array.isArray(w.ships) ? w.ships : [];
         for (var i = 0; i < list.length; i++) {
           var e = list[i], c = e && ctlOf(e), m = e && e.model;
           if (!c || !m || !m.position || c.status.alive === false || m.visible === false) continue;
           out[c.status.id] = { x: m.position.x, y: m.position.y, m: m };
         }
-        return { list: out, me: sc && sc.ship && sc.ship.I01ll && sc.ship.I01ll.position };
+        return { list: out, me: sc && sc.ship && sc.ship.VyrfL6 && sc.ship.VyrfL6.position };
       }
       // Far ships: the radar gives each one's spot about once a second, in
       // coarse steps. Each is flown on between samples along the trend of
@@ -4632,7 +4655,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         P.createMainMenu = function() {
           var r = create.apply(this, arguments);
           try {
-            var G = this.IOIIO, MB = window.MenuButton;
+            var G = this.OfZq5G, MB = window.MenuButton;
             if (MB && G && !G.is_mobile_app && Array.isArray(this.buttons) && !this.buttons.some(function(b) { return b && (b.id === "quit_to_menu" || b.id === "quit"); })) {
               this.leave = new MB(G, this, "LEAVE GAME", "quit_to_menu");
               this.addButton(this.leave);
@@ -4735,7 +4758,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           try { r = draw.apply(this, arguments); }
           finally { if (c) try { delete c.fillRect; delete c.fillText; } catch (e) {} }
           try {
-            var m = this.IlIO1;
+            var m = this.EF1gFm;
             // the game sets the tag's size as it draws it: kept as the base
             if (m) this.__sbBase = [m.scale.x, m.scale.y];
             if (c && m && info.l != null) {
@@ -4758,7 +4781,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         };
         P[k.upd] = function(g, name, st, ins) {
           try {
-            var mine = st && (st.id === window.__synMyShipId || g && g.O1IlI && g.O1IlI.OOlOO && g.O1IlI.OOlOO.status === st), md = g && g.mode, info = null;
+            var mine = st && (st.id === window.__synMyShipId || g && g.CS0n4r && g.CS0n4r.Y5OEvW && g.CS0n4r.Y5OEvW.status === st), md = g && g.mode, info = null;
             if (featOn("tagextra") && st && ins && !mine && !(md && md.anonymous_ships)) {
               var energy = ins.generator_capacity > 0 && typeof st.generator === "number" ? Math.min(100, Math.round(100 * st.generator / ins.generator_capacity)) : null;
               // lives left, as the game counts its own (lives - 1); none where
@@ -4782,7 +4805,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           } catch (e) {}
           var r = upd.apply(this, arguments);
           try {
-            var m = this.IlIO1;
+            var m = this.EF1gFm;
             if (m && this.__sbBase) {
               var mul = featOn("tagzoomscale") ? Math.max(1, window.__aegisFovFactor || 1) : 1;
               if (m.scale.x !== this.__sbBase[0] * mul || m.scale.y !== this.__sbBase[1] * mul) m.scale.set(this.__sbBase[0] * mul, this.__sbBase[1] * mul, 1);
@@ -4825,7 +4848,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       var el = null, base = null;
       setInterval(function() {
         try {
-          var g = getGS(), md = g && g.mode, info = md && md.game_info, w = g && g.O1IlI && g.O1IlI.IlI0I;
+          var g = getGS(), md = g && g.mode, info = md && md.game_info, w = g && g.CS0n4r && g.CS0n4r.h5bGDM;
           if (!featOn("survtimer") || !inGame() || !md || md.id !== "survival" || !info) { if (el) el.style.display = "none"; base = null; return; }
           if (!base || base.info !== info) {
             if (typeof info.servertime !== "number") return;
@@ -4984,10 +5007,10 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         if (now - SPEC.at > 300) {
           SPEC.at = now; SPEC.map = {};
           try {
-            var g = getGS(), sc = g && g.O1IlI, w = sc && sc.IlI0I;
+            var g = getGS(), sc = g && g.CS0n4r, w = sc && sc.h5bGDM;
             var add = function(c) { if (c && c.status && c.status.id != null) { var sp = duSpec(c, g); if (sp) SPEC.map[c.status.id] = sp; } };
             if (w && Array.isArray(w.ships)) for (var i = 0; i < w.ships.length; i++) add(duCtl(w.ships[i]));
-            add(g && g.OOlOO); add(sc && sc.OOlOO);
+            add(g && g.Y5OEvW); add(sc && sc.Y5OEvW);
           } catch (e) {}
         }
         return id != null ? SPEC.map[id] || null : null;
@@ -7267,14 +7290,14 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       window.__synCombatBindsExtra = [ { id: "duelpilot", label: "Duel Pilot on/off (Speedster duels)" } ];
       // ---- the game's ship types: each variant's real numbers ----
       function duWorld() {
-        var g = getGS(), sc = g && g.O1IlI, w = sc && sc.IlI0I, me = sc && (sc.OOlOO || sc.ship);
+        var g = getGS(), sc = g && g.CS0n4r, w = sc && sc.h5bGDM, me = sc && (sc.Y5OEvW || sc.ship);
         if (!w || !me || !Array.isArray(w.ships)) return null;
-        return { g: g, sc: sc, w: w, me: me, tick: typeof w.llOlI === "number" ? w.llOlI : null };
+        return { g: g, sc: sc, w: w, me: me, tick: typeof w.nlPhe3 === "number" ? w.nlPhe3 : null };
       }
       var duCtlOf = new WeakMap();
       function duCtl(e) {
         if (!e) return null;
-        if (e.IlI1O && e.IlI1O.status) return e.IlI1O;
+        if (e.FT0YOk && e.FT0YOk.status) return e.FT0YOk;
         var c = duCtlOf.get(e);
         if (c === undefined) { c = Object.values(e).find(function(o) { return o && o.status && typeof o.status.x === "number" && o.status.id != null; }) || null; duCtlOf.set(e, c); }
         return c;
@@ -7293,7 +7316,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         var sh = t.specs && t.specs.ship || {}, mo = g && g.mode && g.mode.options || {}, L = null;
         (ins.lasers || []).forEach(function(l) { if (l && l.type && (!L || l.damage * (l.type.number || 1) > L.damage * (L.type.number || 1))) L = l; });
         if (!L) return null;
-        return { name: String(t.name || "#" + t.code), code: t.code, mass: +sh.mass || 100, top: ins.speed * (+mo.speed_mod || 1), inr: ins.OO10O, turn: ins.lll0I, fric: +mo.friction_ratio || 1,
+        return { name: String(t.name || "#" + t.code), code: t.code, mass: +sh.mass || 100, top: ins.speed * (+mo.speed_mod || 1), inr: ins.FiF4vN, turn: ins.oxxZ17, fric: +mo.friction_ratio || 1,
           genMax: ins.generator_capacity, regen: ins.generator_reload, shieldMax: ins.shield_capacity, cost: L.damage * (L.type.number || 1), mainDmg: L.damage, S: L.speed, rate: +L.type.rate || 1,
           rad: +t.radius || RAD[t.code] || 3, gunFwd: Math.max(0, -parseFloat(L.type.y) || 0) };
       }
@@ -7420,13 +7443,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
       // the gems on the field (the game's own), where they will be when our word lands
       function duGems(W, H) {
-        var cm = W.sc && W.sc.I00I0, list = cm && cm.I00I0, out = [], tick = W.tick;
+        var cm = W.sc && W.sc.SKP6sw, list = cm && cm.SKP6sw, out = [], tick = W.tick;
         if (!Array.isArray(list)) return out;
         list.forEach(function(c) {
           if (!c || typeof c.x !== "number" || c.eater || c.eat_time > 0) return;
           var k = 1, age = 9;
-          if (tick != null && typeof c.OOl1O === "number") { age = (tick - c.OOl1O) / 60 + H; k = age > 0 ? 1 - Math.exp(-age) : 0; }
-          out.push({ x: c.x + (c.I0I11 || 0) * k, y: c.y + (c.OlOO1 || 0) * k, v: +c.points || 1, age: age });
+          if (tick != null && typeof c.b0jdzC === "number") { age = (tick - c.b0jdzC) / 60 + H; k = age > 0 ? 1 - Math.exp(-age) : 0; }
+          out.push({ x: c.x + (c.B5fyYj || 0) * k, y: c.y + (c.mHrv9A || 0) * k, v: +c.points || 1, age: age });
         });
         return out;
       }
@@ -8054,14 +8077,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       window.__AEGIS_RADAR_UNIFORM__ = {
         value: 4
       };
+      // (2.6.2: the game now makes its radar as the page loads, before a
+      // 100 ms check came round: the patch goes in the moment THREE is set,
+      // through a setter on window.THREE chained to any already there)
       var patchedShader = false;
-      var iv = setInterval(function() {
-        if (patchedShader || !window.THREE || !window.THREE.ShaderMaterial) return;
-        if (window.THREE.ShaderMaterial.__aegisRadarZoom) {
-          patchedShader = true;
-          clearInterval(iv);
-          return;
-        }
+      function patchShader() {
+        if (patchedShader || !window.THREE || !window.THREE.ShaderMaterial) return false;
+        if (window.THREE.ShaderMaterial.__aegisRadarZoom) { patchedShader = true; return true; }
         var Orig = window.THREE.ShaderMaterial;
         function Patched(params) {
           try {
@@ -8084,13 +8106,22 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         Patched.__aegisRadarZoom = true;
         window.THREE.ShaderMaterial = Patched;
         patchedShader = true;
-        clearInterval(iv);
-      }, 100);
+        return true;
+      }
+      if (!patchShader()) {
+        try {
+          var td = Object.getOwnPropertyDescriptor(window, "THREE"), tv = td && "value" in td ? td.value : undefined;
+          if (!td || td.configurable) Object.defineProperty(window, "THREE", { configurable: true, enumerable: true,
+            get: function() { return td && td.get ? td.get.call(window) : tv; },
+            set: function(v) { if (td && td.set) td.set.call(window, v); else tv = v; try { patchShader(); } catch (e) {} } });
+        } catch (e) {}
+        var iv = setInterval(function() { if (patchShader()) clearInterval(iv); }, 100);
+      }
       function findRadarBackground(g) {
         try {
           var scr = g.display && g.display.screen;
           if (!scr) return null;
-          var hud = scr.OOI0l && typeof scr.OOI0l.showWeaponStore === "function" ? scr.OOI0l : null;
+          var hud = scr.UKBw9f && typeof scr.UKBw9f.showWeaponStore === "function" ? scr.UKBw9f : null;
           if (!hud) for (var k in scr) {
             try {
               var v = scr[k];
@@ -8100,7 +8131,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               }
             } catch (e) {}
           }
-          return hud && hud.OII1l && hud.OII1l.background;
+          return hud && hud.pX3PUR && hud.pX3PUR.background;
         } catch (e) {
           return null;
         }
@@ -8137,7 +8168,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         if (!code) return null;
         if (iconUrls[code] !== undefined) return iconUrls[code];
         var url = null;
-        try { var cv = window.Il1l0 && window.Il1l0.getShipIcon && window.Il1l0.getShipIcon(code); url = cv && cv.toDataURL ? cv.toDataURL() : null; } catch (e) {}
+        try { var cv = window.fFH5iu && window.fFH5iu.getShipIcon && window.fFH5iu.getShipIcon(code); url = cv && cv.toDataURL ? cv.toDataURL() : null; } catch (e) {}
         if (url) iconUrls[code] = url;
         return url;
       }
@@ -8153,7 +8184,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         try {
           var scr = g.display && g.display.screen;
           if (!scr) return null;
-          var hud = scr.OOI0l && typeof scr.OOI0l.showWeaponStore === "function" ? scr.OOI0l : null;
+          var hud = scr.UKBw9f && typeof scr.UKBw9f.showWeaponStore === "function" ? scr.UKBw9f : null;
           if (!hud) for (var k in scr) {
             try {
               var v = scr[k];
@@ -8163,7 +8194,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               }
             } catch (e) {}
           }
-          return hud && hud.OII1l;
+          return hud && hud.pX3PUR;
         } catch (e) {
           return null;
         }
@@ -8188,17 +8219,17 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       // travels, gliding smoothly to each new radar position the way the
       // game's dots do, its name above it.
       function hookDots(panel) {
-        var R = panel && (panel.llIOl || null);
-        if (!R) for (var k in panel) { var v = panel[k]; if (v && v.I1Ol0 && v.type && typeof v.OI010 === "function") { R = v; break; } }
+        var R = panel && (panel.i6MP6i || null);
+        if (!R) for (var k in panel) { var v = panel[k]; if (v && v.Kt6AHV && v.type && typeof v.MuR7UO === "function") { R = v; break; } }
         if (!R || R.__synDots) return;
-        var orig = R.OI010;
-        R.OI010 = function() {
+        var orig = R.MuR7UO;
+        R.MuR7UO = function() {
           var out = orig.apply(this, arguments);
           try {
-            if (featOn("radarzoom") && featOn("radarnames") && featOn("radaricons") && this.type && this.I1Ol0) {
+            if (featOn("radarzoom") && featOn("radarnames") && featOn("radaricons") && this.type && this.Kt6AHV) {
               var n = this.max_pindex || this.size;
-              for (var g = 1; g < n; g++) { var ty = this.type[g]; if (ty >= 1 && ty <= 3) this.I1Ol0[g] = 0; }
-              var at = this.geometry && this.geometry.getAttribute("I1Ol0"); if (at) at.needsUpdate = true;
+              for (var g = 1; g < n; g++) { var ty = this.type[g]; if (ty >= 1 && ty <= 3) this.Kt6AHV[g] = 0; }
+              var at = this.geometry && this.geometry.getAttribute("Kt6AHV"); if (at) at.needsUpdate = true;
             }
           } catch (e) {}
           return out;
@@ -8219,9 +8250,9 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       // not as expected; the names then follow our own copy of the positions.
       var TIER_COL = [ "", "#c9d1d9", "#7ee787", "#56d4f5", "#7aa2ff", "#c08bff", "#ffa94d", "#ff5d73" ];
       function dotContacts(g, panel, zoom) {
-        var P = panel && panel.llIOl, U = P && P.material && P.material.uniforms, me = U && U.mypos && U.mypos.value, tu = U && U.l00OO;
+        var P = panel && panel.i6MP6i, U = P && P.material && P.material.uniforms, me = U && U.mypos && U.mypos.value, tu = U && U.Tobw46;
         if (!P || !P.posmap || !(P.iteration >= 0) || !me || !tu || !(isFinite(me.x) && isFinite(me.y) && isFinite(tu.value))) return null;
-        var V = P.vertices, O = P.oldpos, T = P.type, TM = P.time, Z = P.I1Ol0;
+        var V = P.vertices, O = P.oldpos, T = P.type, TM = P.time, Z = P.Kt6AHV;
         if (!V || !O || !T || !TM || !Z) return null;
         var n = Math.min(512, T.length, TM.length, Z.length, V.length / 3, O.length / 2), byPos = {}, i, k;
         for (i = 1; i < n; i++) {
@@ -8232,7 +8263,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         }
         var it = P.iteration - (g.mode && typeof g.mode.updateRadar === "function" ? 0 : 1), cnt = {}, id, r;
         for (id = 0; id < 256; id++) { r = P.posmap[id]; if (r && r.iteration === it) { k = r.x + "," + r.y; cnt[k] = (cnt[k] || 0) + 1; } }
-        var out = [], sc = U.OO0lO && U.OO0lO.value || 1;
+        var out = [], sc = U.eq02IH && U.eq02IH.value || 1;
         function wrap(v) { return ((v + 1) % 2 + 2) % 2 - 1; }
         for (id = 0; id < 256; id++) {
           r = P.posmap[id];
@@ -8294,15 +8325,15 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             var g = getGS();
             if (!g || !g.mode) return;
             var panel = findRadarPanel(g);
-            if (!panel || !(panel.ll01I > 0) || !(panel.Ol011 > 0)) return;
+            if (!panel || !(panel.rV2IWL > 0) || !(panel.eC5jdH > 0)) return;
             hookDots(panel);
             var xf = getCanvasXform(g);
             if (!xf) {
               if (!_diagLogged) { _diagLogged = true; console.log("[Syndicate] Full Map Radar names: canvas transform unavailable — canvas found:" + !!document.querySelector("#canvaswrapper canvas") + " display.width:" + (g.display && g.display.width)); }
               return;
             }
-            var S = Math.min(panel.ll01I, panel.Ol011);
-            C.g = g; C.panel = panel; C.xf = xf; C.S = S; C.cx = panel.px + panel.ll01I - S / 2; C.cy = panel.IOl0I + panel.Ol011 - S / 2 - .15 * S;
+            var S = Math.min(panel.rV2IWL, panel.eC5jdH);
+            C.g = g; C.panel = panel; C.xf = xf; C.S = S; C.cx = panel.px + panel.rV2IWL - S / 2; C.cy = panel.Yd3pF1 + panel.eC5jdH - S / 2 - .15 * S;
             C.eff = window.__AEGIS_RADAR_UNIFORM__ && window.__AEGIS_RADAR_UNIFORM__.value || 1;
             C.mapHalf = _aegisMapHalf > 0 ? _aegisMapHalf : 400;
             var wm = window.__synWelcome && window.__synWelcome.data && window.__synWelcome.data.mode;

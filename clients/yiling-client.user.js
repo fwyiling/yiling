@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Yiling Client
 // @namespace    yiling
-// @version      2.6.1
+// @version      2.6.2
 // @description  Starblast.io client: smoother frames, FOV zoom and wide view, full map radar with names, big radar, ESP, Aim Assist, Dodge Assist, Duel Pilot, combat hotkeys, auto upgrade, allies & enemies marks, low-poly gems and asteroids. \ opens the settings (with a guide).
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -1387,7 +1387,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     var names = Object.getOwnPropertyNames(p);
     for (var i = 0; i < names.length; i++) {
       var d = Object.getOwnPropertyDescriptor(p, names[i]);
-      if (!d || typeof d.value !== "function") continue;
+      if (!d || typeof d.value !== "function" || names[i] === "constructor") continue;
       var s = String(d.value);
       if (s.indexOf("rotation_period") >= 0 && s.indexOf("this.pop<15") >= 0 && /this\.[\w$]+\.rotation\.y=\w+%this\.rotation_period/.test(s)) {
         p.__pcCullName = names[i];
@@ -1439,7 +1439,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1";
   }
   FXV.lightfx = LS("effets") === "0";
-  window.__studio = { version: "2.6.1", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.6.2", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
   var OL = new WeakMap(), OLS = [];
   CORE.whenClass(function(p) {
     return typeof p.getInstance === "function" && /new THREE\.Mesh\(this\.[\w$]+,/.test(String(p.getInstance));
@@ -2242,7 +2242,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     if (_hashTrusted && /^#\d+/.test(location.hash)) return true;
     if (_aegisWS && _aegisWS.readyState === 1 && document.querySelector("canvas")) return true;
     try {
-      var ex = window.module && window.module.exports && window.module.exports.settings;
+      var ex = window.__sbGameObj ? { g: window.__sbGameObj } : window.module && window.module.exports && window.module.exports.settings;
       if (ex) for (var k in ex) {
         var g = ex[k];
         if (g && g.pending_respawn && "player_name" in g) return true;
@@ -2434,6 +2434,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     CORE.whenClass(function(p) {
       return Object.getOwnPropertyNames(p).some(function(n) {
         var f;
+        if (n === "constructor") return false;
         try {
           f = p[n];
         } catch (e) {
@@ -2443,7 +2444,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       });
     }, function(P) {
       Object.getOwnPropertyNames(P).forEach(function(n) {
-        var f = P[n], src = typeof f === "function" ? String(f) : "", m = /previous_shoot/.test(src) && /this\.([\w$]+)=Math\.min\(6,this\.\1\+1\)/.exec(src);
+        var f = P[n], src = typeof f === "function" && n !== "constructor" ? String(f) : "", m = /previous_shoot/.test(src) && /this\.([\w$]+)=Math\.min\(6,this\.\1\+1\)/.exec(src);
         if (!m) return;
         var k = m[1];
         P[n] = function() {
@@ -2695,10 +2696,34 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     requestAnimationFrame(frame);
   })();
   window.__SB_GAME__ = null;
+  (function catchGame() {
+    try {
+      var prev = Object.getOwnPropertyDescriptor(Object.prototype, "using_gamepad");
+      Object.defineProperty(Object.prototype, "using_gamepad", {
+        configurable: true,
+        get: prev && prev.get ? prev.get : function() {
+          return void 0;
+        },
+        set: function(v) {
+          if (prev && prev.set) {
+            try {
+              prev.set.call(this, v);
+            } catch (e) {
+            }
+          } else Object.defineProperty(this, "using_gamepad", { value: v, writable: true, enumerable: true, configurable: true });
+          try {
+            if (typeof this.startPrivateGame === "function") window.__sbGameObj = this;
+          } catch (e) {
+          }
+        }
+      });
+    } catch (e) {
+    }
+  })();
   setInterval(function() {
     try {
-      var s = window.module && window.module.exports && window.module.exports.settings;
-      if (!s) return;
+      var s = window.module && window.module.exports && window.module.exports.settings || {}, go = window.__sbGameObj;
+      if (go) s = { g: go };
       for (var k in s) {
         var obj = s[k];
         if (!obj || !obj.mode || !obj.display || !obj.names || typeof obj.size !== "number") continue;
@@ -3700,7 +3725,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         } catch (e) {
           return false;
         }
-        if (typeof f !== "function") return false;
+        if (typeof f !== "function" || n === "constructor") return false;
         var s = Function.prototype.toString.call(f), m = s.indexOf("guided") >= 0 && s.match(/\]\.type\.(\w+)/);
         if (m) {
           A.flag = m[1];
@@ -4028,6 +4053,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     try {
       var sb = window.__SB_GAME__;
       if (sb && sb.mode && sb.names && "player_name" in sb) return sb;
+      var go = window.__sbGameObj;
+      if (go && go.mode && go.names && "player_name" in go) return go;
     } catch (e) {
     }
     try {
@@ -4141,7 +4168,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   setInterval(function() {
     if (!featOn("fastrespawn")) return;
     try {
-      var s = window.module && window.module.exports && window.module.exports.settings, pending = false;
+      var s = window.__sbGameObj ? { g: window.__sbGameObj } : window.module && window.module.exports && window.module.exports.settings, pending = false;
       if (!s) return;
       for (var k in s) {
         var g = s[k];
@@ -4535,7 +4562,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       var keys = Object.getOwnPropertyNames(cls.prototype);
       for (var i = 0; i < keys.length; i++) {
         var d = Object.getOwnPropertyDescriptor(cls.prototype, keys[i]);
-        if (d && typeof d.value === "function" && squash(d.value.toString()).indexOf(needle) !== -1) return keys[i];
+        if (keys[i] !== "constructor" && d && typeof d.value === "function" && squash(d.value.toString()).indexOf(needle) !== -1) return keys[i];
       }
       return null;
     }
@@ -6029,7 +6056,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
                 return;
               }
               var r = n !== "buildFullColorMaterial" && featOn("highcontrast") ? full.apply(this, arguments) : orig.apply(this, arguments);
-              var m = this.material, H = window.Ol0O1;
+              var m = this.material, H = window.yU9wJV;
               if (featOn("saturate") && m && m.emissive && m.emissive.setHex && typeof this.hue === "number" && H && typeof H.hsvToRgbHex === "function") m.emissive.setHex(H.hsvToRgbHex(this.hue, 1, 1));
               return r;
             } finally {
@@ -6046,7 +6073,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
       function shipIcon(code) {
         if (!iconOwner) {
-          if (window.Il1l0 && typeof window.Il1l0.getShipIcon === "function") iconOwner = window.Il1l0;
+          if (window.fFH5iu && typeof window.fFH5iu.getShipIcon === "function") iconOwner = window.fFH5iu;
           else if (Date.now() - iconAt > 3e3) {
             iconAt = Date.now();
             for (var k in window) {
@@ -6348,13 +6375,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         return { x0: x0 - 4, y0: y0 - 4, x1: x1 + 4, y1: y1 + 4 };
       }
       function drawnShips() {
-        var g = getGS(), sc = g && g.O1IlI, w = sc && sc.IlI0I, out = {}, list = w && Array.isArray(w.ships) ? w.ships : [];
+        var g = getGS(), sc = g && g.CS0n4r, w = sc && sc.h5bGDM, out = {}, list = w && Array.isArray(w.ships) ? w.ships : [];
         for (var i = 0; i < list.length; i++) {
           var e = list[i], c = e && ctlOf(e), m = e && e.model;
           if (!c || !m || !m.position || c.status.alive === false || m.visible === false) continue;
           out[c.status.id] = { x: m.position.x, y: m.position.y, m };
         }
-        return { list: out, me: sc && sc.ship && sc.ship.I01ll && sc.ship.I01ll.position };
+        return { list: out, me: sc && sc.ship && sc.ship.VyrfL6 && sc.ship.VyrfL6.position };
       }
       var TRK = {};
       function trk(id, x, y, now) {
@@ -6728,7 +6755,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         P.createMainMenu = function() {
           var r = create.apply(this, arguments);
           try {
-            var G = this.IOIIO, MB = window.MenuButton;
+            var G = this.OfZq5G, MB = window.MenuButton;
             if (MB && G && !G.is_mobile_app && Array.isArray(this.buttons) && !this.buttons.some(function(b) {
               return b && (b.id === "quit_to_menu" || b.id === "quit");
             })) {
@@ -6873,7 +6900,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             }
           }
           try {
-            var m = this.IlIO1;
+            var m = this.EF1gFm;
             if (m) this.__sbBase = [m.scale.x, m.scale.y];
             if (c && m && info.l != null) {
               var O = cv.width, o = cv.height, I = O / 32;
@@ -6895,7 +6922,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         };
         P[k.upd] = function(g, name, st, ins) {
           try {
-            var mine = st && (st.id === window.__synMyShipId || g && g.O1IlI && g.O1IlI.OOlOO && g.O1IlI.OOlOO.status === st), md = g && g.mode, info = null;
+            var mine = st && (st.id === window.__synMyShipId || g && g.CS0n4r && g.CS0n4r.Y5OEvW && g.CS0n4r.Y5OEvW.status === st), md = g && g.mode, info = null;
             if (featOn("tagextra") && st && ins && !mine && !(md && md.anonymous_ships)) {
               var energy = ins.generator_capacity > 0 && typeof st.generator === "number" ? Math.min(100, Math.round(100 * st.generator / ins.generator_capacity)) : null;
               var lives = typeof st.lives === "number" && st.lives > 0 ? st.lives - 1 : null;
@@ -6926,7 +6953,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           }
           var r = upd.apply(this, arguments);
           try {
-            var m = this.IlIO1;
+            var m = this.EF1gFm;
             if (m && this.__sbBase) {
               var mul = featOn("tagzoomscale") ? Math.max(1, window.__aegisFovFactor || 1) : 1;
               if (m.scale.x !== this.__sbBase[0] * mul || m.scale.y !== this.__sbBase[1] * mul) m.scale.set(this.__sbBase[0] * mul, this.__sbBase[1] * mul, 1);
@@ -6972,7 +6999,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       var el = null, base = null;
       setInterval(function() {
         try {
-          var g = getGS(), md = g && g.mode, info = md && md.game_info, w = g && g.O1IlI && g.O1IlI.IlI0I;
+          var g = getGS(), md = g && g.mode, info = md && md.game_info, w = g && g.CS0n4r && g.CS0n4r.h5bGDM;
           if (!featOn("survtimer") || !inGame() || !md || md.id !== "survival" || !info) {
             if (el) el.style.display = "none";
             base = null;
@@ -7182,7 +7209,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           SPEC.at = now;
           SPEC.map = {};
           try {
-            var g = getGS(), sc = g && g.O1IlI, w = sc && sc.IlI0I;
+            var g = getGS(), sc = g && g.CS0n4r, w = sc && sc.h5bGDM;
             var add = function(c) {
               if (c && c.status && c.status.id != null) {
                 var sp = duSpec(c, g);
@@ -7190,8 +7217,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               }
             };
             if (w && Array.isArray(w.ships)) for (var i = 0; i < w.ships.length; i++) add(duCtl(w.ships[i]));
-            add(g && g.OOlOO);
-            add(sc && sc.OOlOO);
+            add(g && g.Y5OEvW);
+            add(sc && sc.Y5OEvW);
           } catch (e) {
           }
         }
@@ -9554,14 +9581,14 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       if (typeof KEYBIND_DEFAULTS === "object" && KEYBIND_DEFAULTS && !KEYBIND_DEFAULTS.duelpilot) KEYBIND_DEFAULTS.duelpilot = { key: "", on: false };
       window.__synCombatBindsExtra = [{ id: "duelpilot", label: "Duel Pilot on/off (Speedster duels)" }];
       function duWorld() {
-        var g = getGS(), sc = g && g.O1IlI, w = sc && sc.IlI0I, me = sc && (sc.OOlOO || sc.ship);
+        var g = getGS(), sc = g && g.CS0n4r, w = sc && sc.h5bGDM, me = sc && (sc.Y5OEvW || sc.ship);
         if (!w || !me || !Array.isArray(w.ships)) return null;
-        return { g, sc, w, me, tick: typeof w.llOlI === "number" ? w.llOlI : null };
+        return { g, sc, w, me, tick: typeof w.nlPhe3 === "number" ? w.nlPhe3 : null };
       }
       var duCtlOf = new WeakMap();
       function duCtl(e) {
         if (!e) return null;
-        if (e.IlI1O && e.IlI1O.status) return e.IlI1O;
+        if (e.FT0YOk && e.FT0YOk.status) return e.FT0YOk;
         var c = duCtlOf.get(e);
         if (c === void 0) {
           c = Object.values(e).find(function(o) {
@@ -9592,8 +9619,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           code: t.code,
           mass: +sh.mass || 100,
           top: ins.speed * (+mo.speed_mod || 1),
-          inr: ins.OO10O,
-          turn: ins.lll0I,
+          inr: ins.FiF4vN,
+          turn: ins.oxxZ17,
           fric: +mo.friction_ratio || 1,
           genMax: ins.generator_capacity,
           regen: ins.generator_reload,
@@ -9759,16 +9786,16 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         }
       }
       function duGems(W, H) {
-        var cm = W.sc && W.sc.I00I0, list = cm && cm.I00I0, out = [], tick = W.tick;
+        var cm = W.sc && W.sc.SKP6sw, list = cm && cm.SKP6sw, out = [], tick = W.tick;
         if (!Array.isArray(list)) return out;
         list.forEach(function(c) {
           if (!c || typeof c.x !== "number" || c.eater || c.eat_time > 0) return;
           var k = 1, age = 9;
-          if (tick != null && typeof c.OOl1O === "number") {
-            age = (tick - c.OOl1O) / 60 + H;
+          if (tick != null && typeof c.b0jdzC === "number") {
+            age = (tick - c.b0jdzC) / 60 + H;
             k = age > 0 ? 1 - Math.exp(-age) : 0;
           }
-          out.push({ x: c.x + (c.I0I11 || 0) * k, y: c.y + (c.OlOO1 || 0) * k, v: +c.points || 1, age });
+          out.push({ x: c.x + (c.B5fyYj || 0) * k, y: c.y + (c.mHrv9A || 0) * k, v: +c.points || 1, age });
         });
         return out;
       }
@@ -10708,12 +10735,11 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         value: 4
       };
       var patchedShader = false;
-      var iv = setInterval(function() {
-        if (patchedShader || !window.THREE || !window.THREE.ShaderMaterial) return;
+      function patchShader() {
+        if (patchedShader || !window.THREE || !window.THREE.ShaderMaterial) return false;
         if (window.THREE.ShaderMaterial.__aegisRadarZoom) {
           patchedShader = true;
-          clearInterval(iv);
-          return;
+          return true;
         }
         var Orig = window.THREE.ShaderMaterial;
         function Patched(params) {
@@ -10738,13 +10764,37 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         Patched.__aegisRadarZoom = true;
         window.THREE.ShaderMaterial = Patched;
         patchedShader = true;
-        clearInterval(iv);
-      }, 100);
+        return true;
+      }
+      if (!patchShader()) {
+        try {
+          var td = Object.getOwnPropertyDescriptor(window, "THREE"), tv = td && "value" in td ? td.value : void 0;
+          if (!td || td.configurable) Object.defineProperty(window, "THREE", {
+            configurable: true,
+            enumerable: true,
+            get: function() {
+              return td && td.get ? td.get.call(window) : tv;
+            },
+            set: function(v) {
+              if (td && td.set) td.set.call(window, v);
+              else tv = v;
+              try {
+                patchShader();
+              } catch (e) {
+              }
+            }
+          });
+        } catch (e) {
+        }
+        var iv = setInterval(function() {
+          if (patchShader()) clearInterval(iv);
+        }, 100);
+      }
       function findRadarBackground(g) {
         try {
           var scr = g.display && g.display.screen;
           if (!scr) return null;
-          var hud = scr.OOI0l && typeof scr.OOI0l.showWeaponStore === "function" ? scr.OOI0l : null;
+          var hud = scr.UKBw9f && typeof scr.UKBw9f.showWeaponStore === "function" ? scr.UKBw9f : null;
           if (!hud) for (var k in scr) {
             try {
               var v = scr[k];
@@ -10755,7 +10805,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             } catch (e) {
             }
           }
-          return hud && hud.OII1l && hud.OII1l.background;
+          return hud && hud.pX3PUR && hud.pX3PUR.background;
         } catch (e) {
           return null;
         }
@@ -10788,7 +10838,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         if (iconUrls[code] !== void 0) return iconUrls[code];
         var url = null;
         try {
-          var cv = window.Il1l0 && window.Il1l0.getShipIcon && window.Il1l0.getShipIcon(code);
+          var cv = window.fFH5iu && window.fFH5iu.getShipIcon && window.fFH5iu.getShipIcon(code);
           url = cv && cv.toDataURL ? cv.toDataURL() : null;
         } catch (e) {
         }
@@ -10807,7 +10857,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         try {
           var scr = g.display && g.display.screen;
           if (!scr) return null;
-          var hud = scr.OOI0l && typeof scr.OOI0l.showWeaponStore === "function" ? scr.OOI0l : null;
+          var hud = scr.UKBw9f && typeof scr.UKBw9f.showWeaponStore === "function" ? scr.UKBw9f : null;
           if (!hud) for (var k in scr) {
             try {
               var v = scr[k];
@@ -10818,7 +10868,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             } catch (e) {
             }
           }
-          return hud && hud.OII1l;
+          return hud && hud.pX3PUR;
         } catch (e) {
           return null;
         }
@@ -10839,26 +10889,26 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         };
       }
       function hookDots(panel) {
-        var R = panel && (panel.llIOl || null);
+        var R = panel && (panel.i6MP6i || null);
         if (!R) for (var k in panel) {
           var v = panel[k];
-          if (v && v.I1Ol0 && v.type && typeof v.OI010 === "function") {
+          if (v && v.Kt6AHV && v.type && typeof v.MuR7UO === "function") {
             R = v;
             break;
           }
         }
         if (!R || R.__synDots) return;
-        var orig = R.OI010;
-        R.OI010 = function() {
+        var orig = R.MuR7UO;
+        R.MuR7UO = function() {
           var out = orig.apply(this, arguments);
           try {
-            if (featOn("radarzoom") && featOn("radarnames") && featOn("radaricons") && this.type && this.I1Ol0) {
+            if (featOn("radarzoom") && featOn("radarnames") && featOn("radaricons") && this.type && this.Kt6AHV) {
               var n = this.max_pindex || this.size;
               for (var g = 1; g < n; g++) {
                 var ty = this.type[g];
-                if (ty >= 1 && ty <= 3) this.I1Ol0[g] = 0;
+                if (ty >= 1 && ty <= 3) this.Kt6AHV[g] = 0;
               }
-              var at = this.geometry && this.geometry.getAttribute("I1Ol0");
+              var at = this.geometry && this.geometry.getAttribute("Kt6AHV");
               if (at) at.needsUpdate = true;
             }
           } catch (e) {
@@ -10878,9 +10928,9 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
       var TIER_COL = ["", "#c9d1d9", "#7ee787", "#56d4f5", "#7aa2ff", "#c08bff", "#ffa94d", "#ff5d73"];
       function dotContacts(g, panel, zoom) {
-        var P = panel && panel.llIOl, U = P && P.material && P.material.uniforms, me = U && U.mypos && U.mypos.value, tu = U && U.l00OO;
+        var P = panel && panel.i6MP6i, U = P && P.material && P.material.uniforms, me = U && U.mypos && U.mypos.value, tu = U && U.Tobw46;
         if (!P || !P.posmap || !(P.iteration >= 0) || !me || !tu || !(isFinite(me.x) && isFinite(me.y) && isFinite(tu.value))) return null;
-        var V = P.vertices, O = P.oldpos, T = P.type, TM = P.time, Z = P.I1Ol0;
+        var V = P.vertices, O = P.oldpos, T = P.type, TM = P.time, Z = P.Kt6AHV;
         if (!V || !O || !T || !TM || !Z) return null;
         var n = Math.min(512, T.length, TM.length, Z.length, V.length / 3, O.length / 2), byPos = {}, i, k;
         for (i = 1; i < n; i++) {
@@ -10897,7 +10947,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             cnt[k] = (cnt[k] || 0) + 1;
           }
         }
-        var out = [], sc = U.OO0lO && U.OO0lO.value || 1;
+        var out = [], sc = U.eq02IH && U.eq02IH.value || 1;
         function wrap2(v) {
           return ((v + 1) % 2 + 2) % 2 - 1;
         }
@@ -10977,7 +11027,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             var g = getGS();
             if (!g || !g.mode) return;
             var panel = findRadarPanel(g);
-            if (!panel || !(panel.ll01I > 0) || !(panel.Ol011 > 0)) return;
+            if (!panel || !(panel.rV2IWL > 0) || !(panel.eC5jdH > 0)) return;
             hookDots(panel);
             var xf = getCanvasXform(g);
             if (!xf) {
@@ -10987,13 +11037,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               }
               return;
             }
-            var S = Math.min(panel.ll01I, panel.Ol011);
+            var S = Math.min(panel.rV2IWL, panel.eC5jdH);
             C.g = g;
             C.panel = panel;
             C.xf = xf;
             C.S = S;
-            C.cx = panel.px + panel.ll01I - S / 2;
-            C.cy = panel.IOl0I + panel.Ol011 - S / 2 - 0.15 * S;
+            C.cx = panel.px + panel.rV2IWL - S / 2;
+            C.cy = panel.Yd3pF1 + panel.eC5jdH - S / 2 - 0.15 * S;
             C.eff = window.__AEGIS_RADAR_UNIFORM__ && window.__AEGIS_RADAR_UNIFORM__.value || 1;
             C.mapHalf = _aegisMapHalf > 0 ? _aegisMapHalf : 400;
             var wm = window.__synWelcome && window.__synWelcome.data && window.__synWelcome.data.mode;

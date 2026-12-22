@@ -5,7 +5,7 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.6.1 (the app: 1.5.1, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.6.2 (the app: 1.5.2, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
@@ -59,6 +59,12 @@ Starblast's Christmas release rebuilt the game: three.js r187 now ships inline i
 - Lag: Ship outlines skipped asteroids by their old IcosahedronGeometry type; the new ones are BufferGeometry, so every asteroid got an outline copy (400+ extra meshes). Meshes from any model class whose `getInstance` makes `new THREE.Mesh(this.<geometry>, ...)` (asteroids, snowballs) are marked `geometry.userData.ycNoOL`. The menu-ship finder walked the whole game object every second (~100 ms each); it now reads the scene's `epure_ship` directly.
 - Performance tab: "Lighter explosions" sets the game's own `localStorage.effets = "0"` (its 2026-12 explosions off, next match); the tab's note points at Enhanced Graphics (the game's `new_design`) in the Game tab for the classic, lighter look.
 - Loading screen: the new loader is `.gameloader.sbc-chargement` (fixed, so "shown" is `getClientRects()`; there can be two `.gameloader`s): its hue (`--sbc-teinte`) forced green, the warp stars filtered green, terminal type, the boot log inside `.sbc-colonne` under `.sbc-barre`.
+
+### 2.6.2 (app 1.5.2): the 2026-12-22 evening release
+- New name scrambling: six letters and digits with at least one digit (`OfZq5G`, the old `IOIIO`). `tools/remap-names.js` reads both styles; the 26 client names mapped with no split votes (e.g. scene `O1IlI` -> `CS0n4r`, world `IlI0I` -> `h5bGDM`, player ship `OOlOO` -> `Y5OEvW`, HUD `OOI0l` -> `UKBw9f`).
+- The game is no longer in `module.exports.settings` nor a global: it's caught as it's made (a one-time `using_gamepad` setter on Object.prototype, chained to any already there, keeping the value as the object's own property; the object with `startPrivateGame` is `window.__sbGameObj`). `getGS`, `inGame`, fast respawn and `__SB_GAME__` read it.
+- Full map radar: the game builds its radar ShaderMaterial while the page loads, before a 100 ms check came round; the patch now goes in as `window.THREE` is set (a setter chained to the perf core's).
+- Extended FOV (and asteroid culling, faster controls, aim's flag): method-by-source searches over a class prototype skip `constructor` (in an ES6 class its source is the whole class, so it matched first and the real method was never hooked).
 
 ## When Starblast re-obfuscates its code
 
