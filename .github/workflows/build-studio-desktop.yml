@@ -77,17 +77,18 @@ jobs:
             echo "::error::the starblast.io icon could not be fetched and none is in the repo yet"; exit 1
           fi
 
-      # (only the r124 app is built: the client with the game on three.js r124.
-      # The r85 app stays at its last installer, 2.4.0, the r187 app at 1.0.2;
-      # to build one again, add a tauri-action step (no args / --config
-      # src-tauri/tauri.r187.conf.json --features r187, and build-modern.js
-      # 187 --studio in the scripts step).)
+      # (2026-12: Starblast now ships three.js r187 inside its own page, so
+      # the app no longer swaps three.js: it's built without a feature, with
+      # the plain client (clients/studio-client.user.js) on the game's own
+      # three.js, under the r124 app's config so it installs over that app
+      # (same name and id). The r124 / r187 swap builds (--features r124 /
+      # r187) were for the old r85 game and no longer fit the page.)
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: studio-desktop
-          args: --config src-tauri/tauri.r124.conf.json --features r124
+          args: --config src-tauri/tauri.r124.conf.json
 
 
       - name: Check the app needs no Visual C++ runtime

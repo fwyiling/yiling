@@ -1,43 +1,95 @@
 #!/usr/bin/env node
-// When Starblast re-obfuscates its game code (same code, its IlO01-style
-// names reshuffled), this renames those names in the client to match.
+// When Starblast changes its game code, this renames the game's IlO01-style
+// names in the client to match.
 //
-//   node tools/remap-names.js <old game index> <new game index> [client files...]
+//   node tools/remap-names.js <old game page> <new game page> [client files...]
 //
-// The old game index is the repo's index.js (the copy the client was written
-// against); the new one is the page saved from https://starblast.io/. The two
-// are aligned identifier by identifier. That only works when nothing but the
-// names changed, so it is checked first: the text between identifiers must be
-// identical (numbers aside) and each old name must map to one new name; otherwise it stops
-// (a real update: the client needs a look by hand). The client files are
-// rewritten in one pass (no chains), only names that exist in the old game.
-// Then copy the new page over index.js, so the mock runs the new game.
+// The old game page is the repo's index.js (the page the client was written
+// against); the new one is the page saved from https://starblast.io/. The
+// game's code is the page's biggest inline script that isn't three.js.
+//
+// First the strict way, for a release that only reshuffled the names: the
+// text between identifiers must be identical (numbers aside), the two codes
+// are aligned name by name, and each old name must map to one new name.
+// When the code itself changed (2026-12: the three.js r187 release, a new
+// menu, new ships), the anchored way: every run of K tokens that reads the
+// same in both (the game's names and short local names left out of the
+// comparison) and occurs once in each is an anchor, and inside the anchors
+// each old name votes for the new name in its place; the most votes wins,
+// and names whose votes split are listed for a look by hand. Code that
+// changed around a name can still need fixing by hand: run the mock tests.
+// The client files are rewritten in one pass (no chains), only names that
+// exist in the old game. Then copy the new page over index.js, so the mock
+// runs the new game.
 const fs = require("fs");
 const [oldF, newF, ...clients] = process.argv.slice(2);
-if (!oldF || !newF) { console.error("usage: remap-names.js <old index> <new index> [client files...]"); process.exit(2); }
-const a = fs.readFileSync(oldF, "utf8"), b = fs.readFileSync(newF, "utf8");
-const ID = /[A-Za-z_$][\w$]*/g, OBF = /^[IlO][IlO01]{4}$/;
-// (numbers may change too: the weekly event times, asia_ts and the like)
-const NUM = /\d+(\.\d+)?(e[+-]?\d+)?/g, sa = a.replace(ID, ""), sb = b.replace(ID, "");
-if (sa.replace(NUM, "#") !== sb.replace(NUM, "#")) { console.error("the code changed beyond the names: not a reshuffle, check the client by hand"); process.exit(1); }
-const na = sa.match(NUM) || [], nb = sb.match(NUM) || [], nd = [];
-for (let i = 0; i < na.length; i++) if (na[i] !== nb[i]) nd.push(na[i] + " -> " + nb[i]);
-if (nd.length) console.log(nd.length + " numbers changed: " + nd.slice(0, 10).join(", "));
-const ta = a.match(ID), tb = b.match(ID), map = {}, bad = new Set();
-if (ta.length !== tb.length) { console.error("identifier counts differ"); process.exit(1); }
-const other = {};
-for (let i = 0; i < ta.length; i++) {
-  const x = ta[i], y = tb[i];
-  if (x === y) continue;
-  if (OBF.test(x) && OBF.test(y)) { if (map[x] && map[x] !== y) bad.add(x); map[x] = y; }
-  else other[x + " -> " + y] = (other[x + " -> " + y] || 0) + 1;
+if (!oldF || !newF) { console.error("usage: remap-names.js <old page> <new page> [client files...]"); process.exit(2); }
+function gameScript(f) {
+  const h = fs.readFileSync(f, "utf8");
+  if (!/<script/i.test(h)) return h;
+  const re = /<script([^>]*)>([\s\S]*?)<\/script>/g; let m, best = "";
+  while ((m = re.exec(h))) if (!/src=/.test(m[1]) && !/three\.js 0\./.test(m[2].slice(0, 300)) && m[2].length > best.length) best = m[2];
+  return best;
 }
-if (bad.size) { console.error("names mapped two ways:", [...bad].join(" ")); process.exit(1); }
-console.log(Object.keys(map).length + " game names renamed; other changed identifiers (locals, class names):", JSON.stringify(other));
-const oldNames = new Set(ta.filter(t => OBF.test(t)));
+const pa = fs.readFileSync(oldF, "utf8"), pb = fs.readFileSync(newF, "utf8");
+const ID = /[A-Za-z_$][\w$]*/g, OBF = /^[IlO][IlO01]{4}$/;
+let map = null, how = "";
+// 1. strict
+(function strict() {
+  const NUM = /\d+(\.\d+)?(e[+-]?\d+)?/g, sa = pa.replace(ID, ""), sb = pb.replace(ID, "");
+  if (sa.replace(NUM, "#") !== sb.replace(NUM, "#")) return;
+  const ta = pa.match(ID), tb = pb.match(ID), m = {};
+  if (ta.length !== tb.length) return;
+  for (let i = 0; i < ta.length; i++) {
+    const x = ta[i], y = tb[i];
+    if (x === y) continue;
+    if (OBF.test(x) && OBF.test(y)) { if (m[x] && m[x] !== y) return; m[x] = y; }
+  }
+  map = m; how = "strict (only names changed)";
+})();
+// 2. anchored
+if (!map) {
+  const acorn = require("acorn"), K = +(process.env.K || 24);
+  const toks = src => {
+    const out = [];
+    for (const t of acorn.tokenizer(src, { ecmaVersion: "latest", allowHashBang: true, allowReturnOutsideFunction: true })) {
+      const v = t.value != null ? String(t.value) : t.type.label, nm = t.type.label === "name";
+      out.push({ v, obf: nm && OBF.test(v), n: nm && OBF.test(v) ? "\u00a7" : nm && v.length <= 2 ? "?" : (t.type.label === "string" ? "s:" : "") + v });
+    }
+    return out;
+  };
+  const A = toks(gameScript(oldF)), B = toks(gameScript(newF));
+  const grams = T => { const g = new Map(); for (let i = 0; i + K <= T.length; i++) { let k = ""; for (let j = 0; j < K; j++) k += T[i + j].n + "\u0001"; const e = g.get(k); g.set(k, e === undefined ? i : -1); } return g; };
+  const GA = grams(A), GB = grams(B), votes = {};
+  let anchors = 0;
+  for (const [k, i] of GA) {
+    if (i < 0) continue;
+    const j = GB.get(k);
+    if (j === undefined || j < 0) continue;
+    anchors++;
+    for (let d = 0; d < K; d++) if (A[i + d].obf) { const o = A[i + d].v, n = B[j + d].v; (votes[o] = votes[o] || {})[n] = (votes[o][n] || 0) + 1; }
+  }
+  map = {};
+  const split = [];
+  for (const o in votes) {
+    const e = Object.entries(votes[o]).sort((a, b) => b[1] - a[1]);
+    map[o] = e[0][0];
+    if (e.length > 1 && e[1][1] > e[0][1] * .25) split.push(o + ": " + e.slice(0, 3).map(x => x.join(" x")).join(", "));
+  }
+  how = "anchored (the code changed): " + anchors + " anchors of " + K + " tokens" + (split.length ? "; split votes: " + split.join(" | ") : "");
+}
+const changed = Object.keys(map).filter(k => map[k] !== k);
+console.log(changed.length + " game names renamed, " + how);
+const oldNames = new Set(gameScript(oldF).match(ID).filter(t => OBF.test(t)));
 for (const f of clients) {
-  const s = fs.readFileSync(f, "utf8"), used = {};
-  const out = s.replace(/\b[IlO][IlO01]{4}\b/g, n => { if (!oldNames.has(n) || !map[n]) return n; used[n] = map[n]; return map[n]; });
+  const s = fs.readFileSync(f, "utf8"), used = {}, missing = {};
+  const out = s.replace(/\b[IlO][IlO01]{4}\b/g, n => {
+    if (!oldNames.has(n)) return n;
+    if (!map[n]) { missing[n] = 1; return n; }
+    if (map[n] !== n) used[n] = map[n];
+    return map[n];
+  });
   fs.writeFileSync(f, out);
-  console.log(f + ": " + Object.keys(used).length + " names: " + Object.entries(used).map(e => e.join("->")).join(" "));
+  console.log(f + ": " + Object.keys(used).length + " names: " + Object.entries(used).map(e => e.join("->")).join(" ") +
+    (Object.keys(missing).length ? " | not found in the new game (check by hand): " + Object.keys(missing).join(" ") : ""));
 }

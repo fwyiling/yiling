@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio
 // @namespace    syndicate
-// @version      2.5.35
+// @version      2.6.0
 // @description  Starblast for recording: the game exactly as it looks, with less work for the GPU. Optional (in the \ panel): FOV zoom and extended view, full map radar with names, leaderboard ship icons, ESP, ship colour highlights, no stars, fast respawn, team lock bypass, Aim Assist, join a custom game by its link, Leave Game in the menu.
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -738,7 +738,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   };
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
-  window.__studio = { version: "2.5.35", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.6.0", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -1057,7 +1057,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     lowpoly:    { key: "STUDIO_lowpoly",   def: "1" },
     lowername:  { key: "STUDIO_lowername", def: "1" },
     selftag:    { key: "STUDIO_selftag",   def: "1" },
-    home:       { key: "STUDIO_home",      def: "1" }
+    home:       { key: "STUDIO_home",      def: "1" },
+    noship:     { key: "STUDIO_noship",    def: "1" }
   };
   function espNear() { var v = LS("STUDIO_esp_range"); return v === "near"; }
   function espDist() { var v = parseFloat(LS("STUDIO_esp_dist")); return v >= 10 ? v : 100; }
@@ -1895,6 +1896,36 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       "body.yc-home #player .inputwrapper img,body.yc-home #player .inputwrapper canvas,body.yc-home #player .inputwrapper .ecplogo,body.yc-home #player .inputwrapper i{filter:" + GRN + "}",
       "body.yc-home #player .colorwrapper{border:1px solid " + C + "!important;box-shadow:0 0 8px rgba(0,255,65,.5)!important;border-radius:0!important}",
       "body.yc-home #player .colorchosen{border-radius:0!important}",
+      // the new menu (2026-12, the game's "epure" home): the 3D ship's place
+      // takes the logo, the Christmas card gives way to the console, the
+      // top buttons sit under the HUD bar, and every piece goes green
+      "body.yc-home .sbn-carte,body.yc-home .sbn-mini,body.yc-home .sbe-vaisseau{display:none!important}",
+      "#yc-logo.yc-fixed{position:fixed;left:50%;top:clamp(70px,19vh,230px);transform:translateX(-50%);z-index:3;pointer-events:none;white-space:nowrap}",
+      "body.yc-home .sbe-haut{top:48px!important}",
+      "body.yc-home .sbe-haut button{border-radius:0!important;background:" + SCAN + ",rgba(0,0,0,.7)!important;border:1px solid rgba(0,255,65,.55)!important;color:" + C + "!important;font-family:" + MONO + "!important;letter-spacing:.18em;clip-path:" + CUT2 + ";box-shadow:none!important}",
+      "body.yc-home .sbe-haut button:hover{background:rgba(0,255,65,.18)!important;color:#c8ffd4!important}",
+      "body.yc-home .sbe-modding,body.yc-home .sbe-atelier{border-radius:0!important;background:" + SCAN + ",rgba(0,0,0,.8)!important;border:1px solid rgba(0,255,65,.5)!important;box-shadow:inset 3px 0 0 " + C + "!important;clip-path:" + CUT2 + ";font-family:" + MONO + "!important;color:#7dff9a!important}",
+      "body.yc-home .sbe-modding *,body.yc-home .sbe-atelier *{font-family:" + MONO + "!important;color:#7dff9a!important;letter-spacing:.08em}",
+      "body.yc-home .sbe-modding:hover,body.yc-home .sbe-atelier:hover{border-color:" + C + "!important;box-shadow:inset 3px 0 0 #c8ffd4,0 0 14px rgba(0,255,65,.3)!important}",
+      "body.yc-home .sbe-atelier img,body.yc-home .sbe-modding-titre i,body.yc-home .sbe-modding .sbg{filter:" + GRN + "}",
+      "body.yc-home #player .sbe-modes{border-color:rgba(0,255,65,.3)!important}",
+      "body.yc-home #player .sbe-onglet{font-family:" + MONO + "!important;letter-spacing:.06em;color:rgba(0,255,65,.55)!important}",
+      "body.yc-home #player .sbe-onglet.est-choisi{color:#c8ffd4!important;text-shadow:0 0 8px rgba(0,255,65,.6)}",
+      "body.yc-home #player .sbe-onglet.est-choisi:after{background:" + C + "!important;box-shadow:0 0 8px " + C + "}body.yc-home #player .sbe-onglet:not(.est-choisi):after{background:transparent!important;box-shadow:none!important}",
+      "body.yc-home #player .sbe-lueur{background:radial-gradient(closest-side,rgba(0,255,65,.28),transparent)!important}",
+      // (the new PLAY paints its face and its shine in ::before and ::after)
+      "body.yc-home #play:before{background:" + SCAN + ",linear-gradient(180deg,#5dff7d,#00c832)!important}body.yc-home #play:after{background:linear-gradient(to right,rgba(0,255,65,.2),#c8ffd4 30%,#c8ffd4 70%,rgba(0,255,65,.2))!important}",
+      "body.yc-home #play,body.yc-home #play *{color:#000!important;text-shadow:none!important}",
+      "body.yc-home #player .inputwrapper input{letter-spacing:.06em!important}body.yc-home #player .inputwrapper input::placeholder{letter-spacing:.06em!important}",
+      "body.yc-home #player .sbe-conseils,body.yc-home #player .sbe-conseils li{font-family:" + MONO + "!important;color:rgba(0,255,65,.7)!important;letter-spacing:.04em}",
+      "body.yc-home #player .colorwrapper{border-radius:0!important}",
+      // the game's MENU panel: green, and the client's settings and guide in it
+      "#sbe-menu{background:" + SCAN + ",#000!important;border-left:1px solid rgba(0,255,65,.6)!important;box-shadow:-10px 0 30px rgba(0,255,65,.12)!important;font-family:" + MONO + "!important}",
+      "#sbe-menu *:not(.sbg):not(.fa){font-family:" + MONO + "!important}#sbe-menu,#sbe-menu a,#sbe-menu button,#sbe-menu span{color:#7dff9a!important}",
+      "#sbe-menu a:hover,#sbe-menu button:hover{color:#c8ffd4!important;text-shadow:0 0 8px rgba(0,255,65,.6)}#sbe-menu .sbg,#sbe-menu .fa,#sbe-menu img{filter:" + GRN + "}",
+      "#sbe-menu hr,#sbe-menu [class*=filet],#sbe-menu [class*=sep]{border-color:rgba(0,255,65,.3)!important}",
+      "#yc-menu{margin:6px 0 4px;padding:10px 28px 12px;border-top:1px solid rgba(0,255,65,.3);border-bottom:1px solid rgba(0,255,65,.3)}#yc-menu .h{font-size:11px;letter-spacing:.3em;color:" + M + "!important;margin-bottom:6px}",
+      "#yc-menu button{display:block;width:100%;margin:2px 0;padding:8px 0;text-align:left;font-size:16px;background:none;border:0;cursor:pointer;color:#7dff9a!important}#yc-menu button b{display:inline-block;width:30px;color:" + C + "!important}",
       // the bottom tiles: Facebook and Twitter out, the client's settings and guide in
       "body.yc-home .social i.sbg-facebook,body.yc-home .social i.sbg-twitter{display:none!important}",
       ".social .yc-soc{display:none;cursor:pointer;vertical-align:baseline}body.yc-home .social .yc-soc{display:inline-block}",
@@ -1965,11 +1996,11 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         top.innerHTML = '<span class="lg"></span><span class="nm">' + big + "//" + rest + '</span><span>UNIT-01</span><span class="jp">\u6a5f\u52d5\u5175\u88c5\u30b7\u30b9\u30c6\u30e0</span><span class="mid">SECTOR \u25b8 STARBLAST.IO \u00b7 PILOT \u25b8 ' + USER + '</span><span class="clk"></span><span class="on"><i></i>ONLINE</span>';
         ov.appendChild(top);
       }
-      var lg = document.getElementById("logo");
-      if (lg && !lg.querySelector("#yc-logo")) {
+      var lg = document.getElementById("logo"), lgShown = lg && lg.getClientRects().length > 0;
+      if (!document.getElementById("yc-logo")) {
         var y = document.createElement("div"); y.id = "yc-logo";
         y.innerHTML = '<div class="t" data-t="' + big + '">' + big + '</div><div class="s">' + rest + " <i>//</i> FOR STARBLAST.IO</div>";
-        lg.insertBefore(y, lg.firstChild);
+        if (lgShown) lg.insertBefore(y, lg.firstChild); else { y.className = "yc-fixed"; ov.appendChild(y); }
       }
       var soc = document.querySelector(".social");
       if (soc && !soc.querySelector(".yc-soc")) {
@@ -2020,6 +2051,23 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       typing = setInterval(function() { if (!el.isConnected || i >= txt.length) { clearInterval(typing); return; } el.textContent += txt.charAt(i++); }, 22);
     }
     function two(n) { return (n < 10 ? "0" : "") + n; }
+    function menuEntries() {
+      var mp = document.getElementById("sbe-menu");
+      if (!mp || mp.querySelector("#yc-menu")) return;
+      var d = document.createElement("div"); d.id = "yc-menu";
+      d.innerHTML = '<div class="h">// ' + brand() + '</div><button type="button" data-t=""><b>\\</b>Client settings</button><button type="button" data-t="Guide"><b>?</b>Client guide</button><button type="button" data-t="dc"><b>#</b>Join the Discord</button>';
+      d.addEventListener("click", function(e) {
+        var b = e.target.closest && e.target.closest("button"); if (!b) return;
+        e.preventDefault(); e.stopPropagation();
+        var t = b.getAttribute("data-t");
+        if (t === "dc") { window.open(DISCORD, "_blank", "noopener"); return; }
+        if (window.__studioOpenPanel) window.__studioOpenPanel(t || null);
+      });
+      // (after the game's list, before its community links: the second block)
+      var kids = mp.children, at = kids.length > 1 ? kids[1] : null;
+      mp.insertBefore(d, at && at.nextSibling ? at.nextSibling : null);
+    }
+    setInterval(function() { try { if (featOn("home")) menuEntries(); } catch (e) {} }, 700);
     var BOOT = ["BOOT " + "\u0000NAME" + " ...", "LOADING PILOT PROFILE: " + USER + " ...", "CALIBRATING AIM ASSIST + DODGE ...", "SYNCING RADAR ARRAY ...", "LINKING TO SECTOR ...", "LAUNCH WINDOW OPEN"], boot = null, bootAt = 0, bootN = 0;
     function bootTick() {
       var gl = document.querySelector(".gameloader"), showing = gl && gl.offsetParent && featOn("home");
@@ -2038,7 +2086,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         var on = featOn("home");
         if (!document.body) return;
         // (the home screen: the name box and PLAY showing)
-        var pl = document.getElementById("player"), home = on && !!pl && !pl.classList.contains("hide") && !!pl.offsetParent;
+        var pl = document.getElementById("player"), home = on && !!pl && !pl.classList.contains("hide") && pl.getClientRects().length > 0 && getComputedStyle(pl).visibility !== "hidden";
         // (and the loading screen: the background and the bar behind it too)
         var gl = document.querySelector(".gameloader"), loading = on && !home && !!gl && !!gl.offsetParent;
         document.body.classList.toggle("yc-home", home);
@@ -2048,6 +2096,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         if ((home || loading) && (!card || !card.isConnected || !bg || !bg.isConnected)) build();
         if (home || loading) bgPic();
         if (card) card.style.display = home ? "" : "none";
+        var ylg = document.getElementById("yc-logo"); if (ylg && ylg.classList.contains("yc-fixed")) ylg.style.display = home ? "" : "none";
         [bg, top].forEach(function(el) { if (el) el.style.display = home || loading ? "" : "none"; });
         if (home) {
           tip(false);
@@ -2144,6 +2193,55 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         if (now - o.at > 50) { o.at = now; draw(k, o, now); }
       } catch (e) {}
     });
+  })();
+
+  // ---- No 3D ship on the menu (2.6.0, STUDIO_noship) ----
+  // The new menu (2026-12) shows a turning 3D ship (the showcase: follow()
+  // builds its model, pose() turns it every frame). With this on, its holder
+  // is hidden after each (not drawn at all).
+  // (the showcase class isn't a global the class watcher sees: its live
+  // object is looked for from the game object until found, and its class
+  // patched)
+  (function noMenuShip() {
+    var done = false, tries = 0;
+    function patch(P) {
+      if (P.__ycNoShip) return;
+      P.__ycNoShip = true;
+      var orig = P.follow;
+      // hidden after the game's own steps, it isn't drawn (three.js skips
+      // hidden objects); the game's steps all still run (they read it).
+      P.follow = function() {
+        var r = orig.apply(this, arguments);
+        if (this.pivot) this.pivot.visible = !featOn("noship");
+        return r;
+      };
+      if (typeof P.pose === "function") {
+        var pose = P.pose;
+        P.pose = function() { var r = pose.apply(this, arguments); if (this.pivot && featOn("noship")) this.pivot.visible = false; return r; };
+      }
+    }
+    function find(g) {
+      var seen = [], hit = null;
+      (function walk(o, d) {
+        if (hit || !o || typeof o !== "object" || d > 6 || seen.indexOf(o) >= 0) return;
+        if (o.isObject3D || o instanceof Node) return;
+        seen.push(o);
+        if (typeof o.follow === "function" && typeof o.wantedCode === "function" && typeof o.createModel === "function") { hit = o; return; }
+        for (var k in o) { try { var v = o[k]; if (v && typeof v === "object") walk(v, d + 1); } catch (e) {} }
+      })(g, 0);
+      return hit;
+    }
+    var iv = setInterval(function() {
+      try {
+        if (done || ++tries > 120) { clearInterval(iv); return; }
+        var g = getGS(); if (!g) return;
+        var S = find(g);
+        if (!S) return;
+        patch(Object.getPrototypeOf(S));
+        done = true; clearInterval(iv);
+        if (S.pivot && featOn("noship")) S.pivot.visible = false;
+      } catch (e) {}
+    }, 1000);
   })();
 
   // ---- Ally / enemy marks ([ panel, 2.5.23) ----
@@ -2494,12 +2592,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   // Phong material (lit per pixel). These are 10-14 triangle cut gems (a
   // point above and below a ring) in a Lambert material (lit per vertex),
   // same colour (colour-blind too), size, spin and pick-up.
-  // Asteroids: every asteroid (the map's field and the moving ones) is one of
-  // 20 shared models of 1280 triangles. Each model gets an 80-triangle copy
-  // (the game's icosahedron at its lowest split): every corner is the full
-  // model's nearest point, with its shading, and its colours are the full
-  // model's, as the game colours it. New asteroids use it: switching takes
-  // effect as they're made.
+  // Asteroids: every asteroid is one of a few shared models of 1280
+  // triangles; with Low poly they're built from 80 (see below).
   (function lowPoly() {
     var CORE3 = window.__perfCore;
     if (!CORE3 || !CORE3.whenClass) return;
@@ -2544,65 +2638,26 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         return m;
       };
     }, 600000);
-    // the asteroids' low copy of one model
-    function dir(v) { var l = Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z) || 1; return [v.x / l, v.y / l, v.z / l]; }
-    function centre(G, f) { var a = G.vertices[f.a], b = G.vertices[f.b], c = G.vertices[f.c]; return dir({ x: a.x + b.x + c.x, y: a.y + b.y + c.y, z: a.z + b.z + c.z }); }
-    function lowFrom(hi, T) {
-      if (!hi || !hi.vertices || !hi.faces || !T || !T.IcosahedronGeometry) return null;
-      var lo = new T.IcosahedronGeometry(1, 1);
-      if (!lo.vertices || !lo.faces || lo.faces.length >= hi.faces.length) return null;
-      var HD = hi.vertices.map(dir);
-      lo.vertices.forEach(function(v) {
-        var u = dir(v), best = -2, bi = 0;
-        for (var i = 0; i < HD.length; i++) { var d = HD[i][0] * u[0] + HD[i][1] * u[1] + HD[i][2] * u[2]; if (d > best) { best = d; bi = i; } }
-        var h = hi.vertices[bi];
-        v.set(h.x, h.y, h.z);
-        // (and what the game keeps on each corner: its shading and a list, under scrambled names)
-        for (var k in h) if (k !== "x" && k !== "y" && k !== "z" && Object.prototype.hasOwnProperty.call(h, k)) v[k] = Array.isArray(h[k]) ? [] : h[k];
-      });
-      lo.computeFaceNormals();
-      lo.faces.forEach(function(f) { f.vertexNormals = [f.normal, f.normal, f.normal]; });
-      copyColours(hi, lo);
-      lo.computeBoundingSphere();
-      return lo;
-    }
-    function copyColours(hi, lo) {
-      if (!hi.faces[0] || !hi.faces[0].vertexColors || hi.faces[0].vertexColors.length < 3) return;
-      var HC = hi.faces.map(function(f) { return centre(hi, f); });
-      lo.faces.forEach(function(f) {
-        var u = centre(lo, f), best = -2, bi = 0;
-        for (var i = 0; i < HC.length; i++) { var d = HC[i][0] * u[0] + HC[i][1] * u[1] + HC[i][2] * u[2]; if (d > best) { best = d; bi = i; } }
-        f.vertexColors = hi.faces[bi].vertexColors.map(function(c) { return c.clone(); });
-      });
-      lo.colorsNeedUpdate = true;
-    }
-    CORE3.whenClass(function(p) { return typeof p.getInstance === "function" && typeof p.darkenColor === "function"; }, function(P) {
-      var gi = P.getInstance, uo = P.updateObject;
-      // (the model's geometry property, named in getInstance: new THREE.Mesh(this.<it>, ...))
-      var mk = (Function.prototype.toString.call(gi).match(/new THREE\.Mesh\(this\.(\w+)\s*,/) || [])[1];
-      if (!mk) return;
-      function use(m) {
-        if (!m || !m[mk]) return;
-        var want = featOn("lowpoly");
-        if (want && m.__lo === undefined) { m.__hi = m[mk]; try { m.__lo = lowFrom(m[mk], window.THREE) || false; } catch (e) { m.__lo = false; } }
-        var g = want && m.__lo ? m.__lo : m.__hi || m[mk];
-        if (m[mk] !== g) m[mk] = g;
-      }
-      P.getInstance = function() { try { use(this); } catch (e) {} return gi.apply(this, arguments); };
-      // (after the game colours the copy: drawn once before, it was sent to
-      // the GPU without colours, which a colour update doesn't add: sent again)
-      function resend(G) { try { delete G._bufferGeometry; G.dispose(); } catch (e) {} }
-      // the game colours its own full model (as without this), then the
-      // copy takes those colours: both always match, either way round
-      if (typeof uo === "function") P.updateObject = function() {
-        try { use(this); } catch (e) {}
-        var lo = this.__lo, hi = this.__hi;
-        if (!lo || !hi) return uo.apply(this, arguments);
-        this[mk] = hi;
-        var r;
-        try { r = uo.apply(this, arguments); }
-        finally { try { copyColours(hi, lo); resend(lo); resend(hi); } catch (e) {} this[mk] = featOn("lowpoly") ? lo : hi; }
-        return r;
+    // the asteroids (since the game's 2026-12 rewrite): each model starts
+    // from an icosahedron its buildIcosahedron makes (detail 7: 1280
+    // triangles), then shapes, shades, colours and builds its geometry from
+    // it. With Low poly the icosahedron is detail 1 (80 triangles): the
+    // game's own steps do the rest, so the shape, shading and colours are
+    // its own. Models built after it's switched on use it.
+    CORE3.whenClass(function(p) { return typeof p.buildIcosahedron === "function" && typeof p.buildGeometry === "function" && typeof p.getInstance === "function"; }, function(P) {
+      var orig = P.buildIcosahedron;
+      P.buildIcosahedron = function() {
+        var T = window.THREE;
+        if (!featOn("lowpoly") || !T || !T.IcosahedronGeometry) return orig.apply(this, arguments);
+        var g = new T.IcosahedronGeometry(1, 1), e = g.attributes.position.array, seen = {}, idx = [];
+        this.vertices = []; this.faces = [];
+        for (var i = 0, n = e.length / 3; i < n; i++) {
+          var k = Math.round(1e4 * e[3 * i]) + "_" + Math.round(1e4 * e[3 * i + 1]) + "_" + Math.round(1e4 * e[3 * i + 2]);
+          if (seen[k] == null) { seen[k] = this.vertices.length; this.vertices.push(new T.Vector3(e[3 * i], e[3 * i + 1], e[3 * i + 2])); }
+          idx[i] = seen[k];
+        }
+        for (var f = 0; f < idx.length; f += 3) this.faces.push({ a: idx[f], b: idx[f + 1], c: idx[f + 2] });
+        g.dispose();
       };
     }, 600000);
   })();
@@ -4001,7 +4056,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               var hl = teamColor(this), T = window.THREE;
               if (hl != null && T && T.MeshPhongMaterial) { this.material = new T.MeshPhongMaterial({ color: hl, emissive: darken(hl), specular: 0x111111, shininess: 10 }); return; }
               var r = n !== "buildFullColorMaterial" && featOn("highcontrast") ? full.apply(this, arguments) : orig.apply(this, arguments);
-              var m = this.material, H = window.OlOIO;
+              var m = this.material, H = window.Ol0O1;
               if (featOn("saturate") && m && m.emissive && m.emissive.setHex && typeof this.hue === "number" && H && typeof H.hsvToRgbHex === "function") m.emissive.setHex(H.hsvToRgbHex(this.hue, 1, 1));
               return r;
             } finally { this.__stMat = 0; }
@@ -4016,7 +4071,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       function norm(s) { return String(s || "").replace(/(…|\.\.\.)\s*$/, "").replace(/\s+/g, " ").trim().toLowerCase(); }
       function shipIcon(code) {
         if (!iconOwner) {
-          if (window.lIl1O && typeof window.lIl1O.getShipIcon === "function") iconOwner = window.lIl1O;
+          if (window.Il1l0 && typeof window.Il1l0.getShipIcon === "function") iconOwner = window.Il1l0;
           else if (Date.now() - iconAt > 3000) {
             iconAt = Date.now();
             for (var k in window) {
@@ -4243,13 +4298,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
       // the ships the game is drawing this frame, by id
       function drawnShips() {
-        var g = getGS(), sc = g && g.O0OIl, w = sc && sc.I00Ol, out = {}, list = w && Array.isArray(w.ships) ? w.ships : [];
+        var g = getGS(), sc = g && g.O1IlI, w = sc && sc.IlI0I, out = {}, list = w && Array.isArray(w.ships) ? w.ships : [];
         for (var i = 0; i < list.length; i++) {
           var e = list[i], c = e && ctlOf(e), m = e && e.model;
           if (!c || !m || !m.position || c.status.alive === false || m.visible === false) continue;
           out[c.status.id] = { x: m.position.x, y: m.position.y, m: m };
         }
-        return { list: out, me: sc && sc.ship && sc.ship.l1l10 && sc.ship.l1l10.position };
+        return { list: out, me: sc && sc.ship && sc.ship.I01ll && sc.ship.I01ll.position };
       }
       // Far ships: the radar gives each one's spot about once a second, in
       // coarse steps. Each is flown on between samples along the trend of
@@ -4536,7 +4591,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         P.createMainMenu = function() {
           var r = create.apply(this, arguments);
           try {
-            var G = this.l1001, MB = window.MenuButton;
+            var G = this.IOIIO, MB = window.MenuButton;
             if (MB && G && !G.is_mobile_app && Array.isArray(this.buttons) && !this.buttons.some(function(b) { return b && (b.id === "quit_to_menu" || b.id === "quit"); })) {
               this.leave = new MB(G, this, "LEAVE GAME", "quit_to_menu");
               this.addButton(this.leave);
@@ -4639,7 +4694,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           try { r = draw.apply(this, arguments); }
           finally { if (c) try { delete c.fillRect; delete c.fillText; } catch (e) {} }
           try {
-            var m = this.ll011;
+            var m = this.IlIO1;
             // the game sets the tag's size as it draws it: kept as the base
             if (m) this.__sbBase = [m.scale.x, m.scale.y];
             if (c && m && info.l != null) {
@@ -4662,7 +4717,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         };
         P[k.upd] = function(g, name, st, ins) {
           try {
-            var mine = st && (st.id === window.__synMyShipId || g && g.O0OIl && g.O0OIl.OIl0l && g.O0OIl.OIl0l.status === st), md = g && g.mode, info = null;
+            var mine = st && (st.id === window.__synMyShipId || g && g.O1IlI && g.O1IlI.OOlOO && g.O1IlI.OOlOO.status === st), md = g && g.mode, info = null;
             if (featOn("tagextra") && st && ins && !mine && !(md && md.anonymous_ships)) {
               var energy = ins.generator_capacity > 0 && typeof st.generator === "number" ? Math.min(100, Math.round(100 * st.generator / ins.generator_capacity)) : null;
               // lives left, as the game counts its own (lives - 1); none where
@@ -4686,7 +4741,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           } catch (e) {}
           var r = upd.apply(this, arguments);
           try {
-            var m = this.ll011;
+            var m = this.IlIO1;
             if (m && this.__sbBase) {
               var mul = featOn("tagzoomscale") ? Math.max(1, window.__aegisFovFactor || 1) : 1;
               if (m.scale.x !== this.__sbBase[0] * mul || m.scale.y !== this.__sbBase[1] * mul) m.scale.set(this.__sbBase[0] * mul, this.__sbBase[1] * mul, 1);
@@ -4729,7 +4784,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       var el = null, base = null;
       setInterval(function() {
         try {
-          var g = getGS(), md = g && g.mode, info = md && md.game_info, w = g && g.O0OIl && g.O0OIl.I00Ol;
+          var g = getGS(), md = g && g.mode, info = md && md.game_info, w = g && g.O1IlI && g.O1IlI.IlI0I;
           if (!featOn("survtimer") || !inGame() || !md || md.id !== "survival" || !info) { if (el) el.style.display = "none"; base = null; return; }
           if (!base || base.info !== info) {
             if (typeof info.servertime !== "number") return;
@@ -4888,10 +4943,10 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         if (now - SPEC.at > 300) {
           SPEC.at = now; SPEC.map = {};
           try {
-            var g = getGS(), sc = g && g.O0OIl, w = sc && sc.I00Ol;
+            var g = getGS(), sc = g && g.O1IlI, w = sc && sc.IlI0I;
             var add = function(c) { if (c && c.status && c.status.id != null) { var sp = duSpec(c, g); if (sp) SPEC.map[c.status.id] = sp; } };
             if (w && Array.isArray(w.ships)) for (var i = 0; i < w.ships.length; i++) add(duCtl(w.ships[i]));
-            add(g && g.OIl0l); add(sc && sc.OIl0l);
+            add(g && g.OOlOO); add(sc && sc.OOlOO);
           } catch (e) {}
         }
         return id != null ? SPEC.map[id] || null : null;
@@ -7168,14 +7223,14 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       window.__synCombatBindsExtra = [ { id: "duelpilot", label: "Duel Pilot on/off (Speedster duels)" } ];
       // ---- the game's ship types: each variant's real numbers ----
       function duWorld() {
-        var g = getGS(), sc = g && g.O0OIl, w = sc && sc.I00Ol, me = sc && (sc.OIl0l || sc.ship);
+        var g = getGS(), sc = g && g.O1IlI, w = sc && sc.IlI0I, me = sc && (sc.OOlOO || sc.ship);
         if (!w || !me || !Array.isArray(w.ships)) return null;
-        return { g: g, sc: sc, w: w, me: me, tick: typeof w.I01Il === "number" ? w.I01Il : null };
+        return { g: g, sc: sc, w: w, me: me, tick: typeof w.llOlI === "number" ? w.llOlI : null };
       }
       var duCtlOf = new WeakMap();
       function duCtl(e) {
         if (!e) return null;
-        if (e.IOIOl && e.IOIOl.status) return e.IOIOl;
+        if (e.IlI1O && e.IlI1O.status) return e.IlI1O;
         var c = duCtlOf.get(e);
         if (c === undefined) { c = Object.values(e).find(function(o) { return o && o.status && typeof o.status.x === "number" && o.status.id != null; }) || null; duCtlOf.set(e, c); }
         return c;
@@ -7194,7 +7249,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         var sh = t.specs && t.specs.ship || {}, mo = g && g.mode && g.mode.options || {}, L = null;
         (ins.lasers || []).forEach(function(l) { if (l && l.type && (!L || l.damage * (l.type.number || 1) > L.damage * (L.type.number || 1))) L = l; });
         if (!L) return null;
-        return { name: String(t.name || "#" + t.code), code: t.code, mass: +sh.mass || 100, top: ins.speed * (+mo.speed_mod || 1), inr: ins.I0II1, turn: ins.I0I1O, fric: +mo.friction_ratio || 1,
+        return { name: String(t.name || "#" + t.code), code: t.code, mass: +sh.mass || 100, top: ins.speed * (+mo.speed_mod || 1), inr: ins.OO10O, turn: ins.lll0I, fric: +mo.friction_ratio || 1,
           genMax: ins.generator_capacity, regen: ins.generator_reload, shieldMax: ins.shield_capacity, cost: L.damage * (L.type.number || 1), mainDmg: L.damage, S: L.speed, rate: +L.type.rate || 1,
           rad: +t.radius || RAD[t.code] || 3, gunFwd: Math.max(0, -parseFloat(L.type.y) || 0) };
       }
@@ -7321,13 +7376,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
       // the gems on the field (the game's own), where they will be when our word lands
       function duGems(W, H) {
-        var cm = W.sc && W.sc.Ol101, list = cm && cm.Ol101, out = [], tick = W.tick;
+        var cm = W.sc && W.sc.I00I0, list = cm && cm.I00I0, out = [], tick = W.tick;
         if (!Array.isArray(list)) return out;
         list.forEach(function(c) {
           if (!c || typeof c.x !== "number" || c.eater || c.eat_time > 0) return;
           var k = 1, age = 9;
-          if (tick != null && typeof c.OOO10 === "number") { age = (tick - c.OOO10) / 60 + H; k = age > 0 ? 1 - Math.exp(-age) : 0; }
-          out.push({ x: c.x + (c.O0lI1 || 0) * k, y: c.y + (c.OIlO0 || 0) * k, v: +c.points || 1, age: age });
+          if (tick != null && typeof c.OOl1O === "number") { age = (tick - c.OOl1O) / 60 + H; k = age > 0 ? 1 - Math.exp(-age) : 0; }
+          out.push({ x: c.x + (c.I0I11 || 0) * k, y: c.y + (c.OlOO1 || 0) * k, v: +c.points || 1, age: age });
         });
         return out;
       }
@@ -7991,7 +8046,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         try {
           var scr = g.display && g.display.screen;
           if (!scr) return null;
-          var hud = scr.O0O10 && typeof scr.O0O10.showWeaponStore === "function" ? scr.O0O10 : null;
+          var hud = scr.OOI0l && typeof scr.OOI0l.showWeaponStore === "function" ? scr.OOI0l : null;
           if (!hud) for (var k in scr) {
             try {
               var v = scr[k];
@@ -8001,7 +8056,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               }
             } catch (e) {}
           }
-          return hud && hud.IOI1I && hud.IOI1I.background;
+          return hud && hud.OII1l && hud.OII1l.background;
         } catch (e) {
           return null;
         }
@@ -8038,7 +8093,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         if (!code) return null;
         if (iconUrls[code] !== undefined) return iconUrls[code];
         var url = null;
-        try { var cv = window.lIl1O && window.lIl1O.getShipIcon && window.lIl1O.getShipIcon(code); url = cv && cv.toDataURL ? cv.toDataURL() : null; } catch (e) {}
+        try { var cv = window.Il1l0 && window.Il1l0.getShipIcon && window.Il1l0.getShipIcon(code); url = cv && cv.toDataURL ? cv.toDataURL() : null; } catch (e) {}
         if (url) iconUrls[code] = url;
         return url;
       }
@@ -8054,7 +8109,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         try {
           var scr = g.display && g.display.screen;
           if (!scr) return null;
-          var hud = scr.O0O10 && typeof scr.O0O10.showWeaponStore === "function" ? scr.O0O10 : null;
+          var hud = scr.OOI0l && typeof scr.OOI0l.showWeaponStore === "function" ? scr.OOI0l : null;
           if (!hud) for (var k in scr) {
             try {
               var v = scr[k];
@@ -8064,7 +8119,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               }
             } catch (e) {}
           }
-          return hud && hud.IOI1I;
+          return hud && hud.OII1l;
         } catch (e) {
           return null;
         }
@@ -8089,17 +8144,17 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       // travels, gliding smoothly to each new radar position the way the
       // game's dots do, its name above it.
       function hookDots(panel) {
-        var R = panel && (panel.I10O0 || null);
-        if (!R) for (var k in panel) { var v = panel[k]; if (v && v.l1100 && v.type && typeof v.O11Ol === "function") { R = v; break; } }
+        var R = panel && (panel.llIOl || null);
+        if (!R) for (var k in panel) { var v = panel[k]; if (v && v.I1Ol0 && v.type && typeof v.OI010 === "function") { R = v; break; } }
         if (!R || R.__synDots) return;
-        var orig = R.O11Ol;
-        R.O11Ol = function() {
+        var orig = R.OI010;
+        R.OI010 = function() {
           var out = orig.apply(this, arguments);
           try {
-            if (featOn("radarzoom") && featOn("radarnames") && featOn("radaricons") && this.type && this.l1100) {
+            if (featOn("radarzoom") && featOn("radarnames") && featOn("radaricons") && this.type && this.I1Ol0) {
               var n = this.max_pindex || this.size;
-              for (var g = 1; g < n; g++) { var ty = this.type[g]; if (ty >= 1 && ty <= 3) this.l1100[g] = 0; }
-              var at = this.geometry && this.geometry.getAttribute("l1100"); if (at) at.needsUpdate = true;
+              for (var g = 1; g < n; g++) { var ty = this.type[g]; if (ty >= 1 && ty <= 3) this.I1Ol0[g] = 0; }
+              var at = this.geometry && this.geometry.getAttribute("I1Ol0"); if (at) at.needsUpdate = true;
             }
           } catch (e) {}
           return out;
@@ -8120,9 +8175,9 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       // not as expected; the names then follow our own copy of the positions.
       var TIER_COL = [ "", "#c9d1d9", "#7ee787", "#56d4f5", "#7aa2ff", "#c08bff", "#ffa94d", "#ff5d73" ];
       function dotContacts(g, panel, zoom) {
-        var P = panel && panel.I10O0, U = P && P.material && P.material.uniforms, me = U && U.mypos && U.mypos.value, tu = U && U.O0OlO;
+        var P = panel && panel.llIOl, U = P && P.material && P.material.uniforms, me = U && U.mypos && U.mypos.value, tu = U && U.l00OO;
         if (!P || !P.posmap || !(P.iteration >= 0) || !me || !tu || !(isFinite(me.x) && isFinite(me.y) && isFinite(tu.value))) return null;
-        var V = P.vertices, O = P.oldpos, T = P.type, TM = P.time, Z = P.l1100;
+        var V = P.vertices, O = P.oldpos, T = P.type, TM = P.time, Z = P.I1Ol0;
         if (!V || !O || !T || !TM || !Z) return null;
         var n = Math.min(512, T.length, TM.length, Z.length, V.length / 3, O.length / 2), byPos = {}, i, k;
         for (i = 1; i < n; i++) {
@@ -8133,7 +8188,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         }
         var it = P.iteration - (g.mode && typeof g.mode.updateRadar === "function" ? 0 : 1), cnt = {}, id, r;
         for (id = 0; id < 256; id++) { r = P.posmap[id]; if (r && r.iteration === it) { k = r.x + "," + r.y; cnt[k] = (cnt[k] || 0) + 1; } }
-        var out = [], sc = U.O10OI && U.O10OI.value || 1;
+        var out = [], sc = U.OO0lO && U.OO0lO.value || 1;
         function wrap(v) { return ((v + 1) % 2 + 2) % 2 - 1; }
         for (id = 0; id < 256; id++) {
           r = P.posmap[id];
@@ -8195,15 +8250,15 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             var g = getGS();
             if (!g || !g.mode) return;
             var panel = findRadarPanel(g);
-            if (!panel || !(panel.Il0II > 0) || !(panel.O0OIO > 0)) return;
+            if (!panel || !(panel.ll01I > 0) || !(panel.Ol011 > 0)) return;
             hookDots(panel);
             var xf = getCanvasXform(g);
             if (!xf) {
               if (!_diagLogged) { _diagLogged = true; console.log("[Syndicate] Full Map Radar names: canvas transform unavailable — canvas found:" + !!document.querySelector("#canvaswrapper canvas") + " display.width:" + (g.display && g.display.width)); }
               return;
             }
-            var S = Math.min(panel.Il0II, panel.O0OIO);
-            C.g = g; C.panel = panel; C.xf = xf; C.S = S; C.cx = panel.px + panel.Il0II - S / 2; C.cy = panel.O0III + panel.O0OIO - S / 2 - .15 * S;
+            var S = Math.min(panel.ll01I, panel.Ol011);
+            C.g = g; C.panel = panel; C.xf = xf; C.S = S; C.cx = panel.px + panel.ll01I - S / 2; C.cy = panel.IOl0I + panel.Ol011 - S / 2 - .15 * S;
             C.eff = window.__AEGIS_RADAR_UNIFORM__ && window.__AEGIS_RADAR_UNIFORM__.value || 1;
             C.mapHalf = _aegisMapHalf > 0 ? _aegisMapHalf : 400;
             var wm = window.__synWelcome && window.__synWelcome.data && window.__synWelcome.data.mode;
@@ -8443,6 +8498,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         r("tagzoomscale", "Ship tags grow as you zoom out") +
         r("selftag", "Your own ship tag above your ship") +
         r("home", "The home screen in the client's look (with the Discord)") +
+        r("noship", "No 3D ship on the home screen") +
         '<div class="option">Your ship\'s finish (only you see it)<select data-ext-finish style="' + SEL_CSS + '">' + [["", "The game's own"], ["matrix", "MATRIX (digital rain)"], ["grid", "NEON GRID (scan band)"], ["glitch", "GLITCH (corrupted)"]].map(function(o) { return '<option value="' + o[0] + '"' + ((LS("STUDIO_finish") || "") === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></div>" +
         '<div class="option">Home background picture<span style="display:flex;gap:6px;align-items:center"><input type="text" spellcheck="false" placeholder="paste an image link" data-ext-bgurl style="width:min(220px,26vw)"><button type="button" data-ext-bgfile>From PC</button><button type="button" data-ext-bgclear>Clear</button></span></div>' +
         '<div class="option" data-ext-bgnote style="display:block;font-size:12px;opacity:.75">' + (LS("STUDIO_home_bg") ? "A picture is set." : "None: a plain dark background.") + "</div>" +
