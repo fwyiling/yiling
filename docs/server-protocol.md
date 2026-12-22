@@ -148,3 +148,64 @@ holds. Find it again from:
   buy/set-weapon/upgrade message names (obfuscated keys, readable values).
 - the control word: search `previous_shoot` (how the input word is packed)
   and `&=20991` (the status-ping mask).
+
+## Worked example: opcode 200 / 201 (the ship status stream)
+
+The one to understand first — it's the authoritative "where is everyone"
+packet, sent many times a second (200 normally, 201 once survival starts),
+and it's what our ESP, big radar and tags all read. It's deliberately coarse:
+**radar-resolution** positions for every ship at once, not full-precision
+local physics (that comes in the per-ship status sub-frames). Starblast runs
+client-side prediction and only streams these corrections.
+
+Layout: a 2-byte header then **N fixed 8-byte records**.
+
+```
+byte 0      uint8   opcode (200, or 201 in survival)
+byte 1      uint8   N = number of ship records
+then N × 8-byte records, first at offset 2:
+  +0  uint8   ship id
+  +1  int8    x on the radar  (signed −128..127 → x = v * mapHalf/128)
+  +2  int8    y on the radar  (signed, same scale)
+  +3  uint8   flags:  bit0 = alive ;  bits5..7 = (tier − 1)
+  +4  uint32 LE, but split:
+        low 24 bits (bytes +4..+6)  = score         (score = u32 & 0xFFFFFF)
+        high byte  (byte +7)        = ship model idx (code = 100*tier + 1 + b7)
+```
+
+So one record both places the ship on the map and gives its tier, exact ship
+type and score. The packing is tight: the score shares its 32-bit word with
+the ship model in the top byte, which caps score at 2^24 (~16.7M) — the kind
+of just-enough choice a fast rewrite makes.
+
+Reading it (matches `tools`/the client's own `_aegis` decoder):
+
+```js
+const n = view.getUint8(1);
+for (let i = 0; i < n; i++) {
+  const o = 2 + i * 8;
+  const id    = view.getUint8(o);
+  const sx    = view.getInt8(o + 1), sy = view.getInt8(o + 2);
+  const flags = view.getUint8(o + 3);
+  const alive = (flags & 1) === 1;
+  const tier  = 1 + ((flags >> 5) & 7);
+  const word  = view.getUint32(o + 4, true);
+  const score = word & 0xFFFFFF;
+  const code  = 100 * tier + 1 + (word >>> 24);   // e.g. 701 = tier-7 ship #1
+  const x = sx * (mapHalf / 128), y = sy * (mapHalf / 128);
+}
+```
+
+Two things this shows about the server:
+
+- **Positions here are radar-coarse** (one signed byte per axis across the
+  whole map). Precise positions for ships near you arrive separately and are
+  predicted locally — which is why far-away ESP eases/snaps a little and ships
+  on screen sit exactly right.
+- Everyone's tier, exact ship and score are broadcast to every client every
+  frame. That's just how the game works (the scoreboard needs it); it's worth
+  knowing only because it means those are free for us to read, not that
+  anything should be sent back.
+
+Decoded Dec 2026 against the current page; re-derive with the opcode-router
+recipe above if the names move again.
