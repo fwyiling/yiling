@@ -3,10 +3,12 @@
 // same lobby, fly, share targets and leave when they should; not how a real
 // match goes.
 //   CL=<client> GAME=<index.js> OUT=<dir> SECS=50 node squad.js
+//   STRANGERS=2 that many other players
 //   PRE=25 seconds before the aliens come and the lobby closes; UNLISTED=1 it
 //   isn't on the game's server list; POW=18 the join puzzle; REC=<file> the saved recording
 //   LIMIT=2 the server takes 2 ships from one network; STRANGER=30 another
 //   player turns up after 30 s; MANUAL=1 you fly yourself; OVER=1 wing 1 loses its lives
+//   LEADOUT=1 you lose yours; HIDE=1 the tab is hidden (no frames, timers once a second); BAD=1 wing 1's window fails
 const M = require('../../duel-pilot/dev/mock'), fs = require('fs'), D = require('./ships.json');
 const E = process.env, CL = E.CL || __dirname + '/../../clients/studio-client.user.js', OUT = E.OUT || '/tmp', SECS = +E.SECS || 50, PRE = +E.PRE || 25, SYS = 4242;
 const src = fs.readFileSync(__dirname + '/../../clients/studio-client.user.js', 'utf8');
@@ -47,7 +49,7 @@ function news() {
     aliens.forEach(a => { if (hy(wr(a.x - me.x), wr(a.y - me.y)) < 90) send(39, q => { q[0] = 220; q[1] = a.c; q.writeUInt16LE(a.id, 2); q[4] = Math.max(1, a.hp / a.max * 255) | 0; q.writeUInt32LE(tick, 6); [a.x, a.y, a.vx, a.vy, a.r, 0, a.r].forEach((v, i) => q.writeFloatLE(v, 10 + 4 * i)); }); });
     rocks.forEach(r => { if (hy(wr(r.x - me.x), wr(r.y - me.y)) < 90) send(25, q => { q[0] = 111; q[1] = r.size; q.writeUInt16LE(r.id, 2); q.writeUInt32LE(tick, 4); [r.x, r.y, r.vx, r.vy].forEach((v, i) => q.writeFloatLE(v, 8 + 4 * i)); }); });
     send(10 + 5 * (rocks.length + aliens.length), q => { q[0] = 206; q[1] = wave; q.writeUInt16LE(rocks.length, 6); q.writeUInt16LE(aliens.length, 8); rocks.concat(aliens).forEach((r, i) => { const o = 10 + 5 * i; q.writeUInt16LE(r.id, o); q[o + 2] = 40; q.writeInt8(Math.max(-128, Math.min(127, r.x / HALF * 128 | 0)), o + 3); q.writeInt8(Math.max(-128, Math.min(127, r.y / HALF * 128 | 0)), o + 4); }); });
-    const R = L.map(s => [s.id, s.x, s.y]).concat(stranger() ? [[60, 50, 50]] : []); send(2 + 8 * R.length, q => { q[0] = 200; q[1] = R.length; R.forEach((s, i) => { const o = 2 + 8 * i; q[o] = s[0]; q.writeInt8(s[1] / HALF * 127 | 0, o + 1); q.writeInt8(s[2] / HALF * 127 | 0, o + 2); q[o + 3] = 1 | 3 << 5; q[o + 7] = 1; }); }); });
+    const R = L.map(s => [s.id, s.x, s.y]).concat(stranger() ? Array.from({ length: +E.STRANGERS || 1 }, (_, i) => [60 + i, 50 + 9 * i, 50]) : []); send(2 + 8 * R.length, q => { q[0] = 200; q[1] = R.length; R.forEach((s, i) => { const o = 2 + 8 * i; q[o] = s[0]; q.writeInt8(s[1] / HALF * 127 | 0, o + 1); q.writeInt8(s[2] / HALF * 127 | 0, o + 2); q[o + 3] = 1 | 3 << 5; q[o + 7] = 1; }); }); });
 }
 let next = 7;
 function server(ws) {
@@ -67,13 +69,16 @@ function server(ws) {
 (async () => {
   const sim = [{ location: 'Europe', address: '10.0.0.1:3002', systems: [{ name: 'Alpha', id: SYS, mode: 'invasion', players: 1, survival: false, time: 60, unlisted: false, open: true }] }];
   setInterval(() => { sim[0].systems[0].open = wave === 0; }, 200); if (E.UNLISTED) sim[0].systems[0].id = 999;
-  const L = await M.launch({ client: CL, server, sim, viewport: { width: 1100, height: 640 }, args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'], wait: 4000, preInit: "try{localStorage.setItem('STUDIO_crossover','0');localStorage.setItem('STUDIO_inv',JSON.stringify({warned:true}));localStorage.setItem('STUDIO_fastctl','1')}catch(e){}; (function(){ // (a number is sent as text, as a real socket does)\nvar S=WebSocket.prototype.send;WebSocket.prototype.send=function(d){return S.call(this,typeof d==='number'?String(d):d)}})();" });
+  const L = await M.launch({ client: CL, server, sim, viewport: { width: 1100, height: 640 }, args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'], wait: 4000, preInit: (E.HIDE ? "(function(){var H=function(){try{return !!window.top.__hid}catch(e){return false}},r=window.requestAnimationFrame.bind(window),si=window.setInterval.bind(window);Object.defineProperty(document,'hidden',{get:H,configurable:true});window.requestAnimationFrame=function(f){return r(function g(t){if(H())return setTimeout(function(){r(g)},200);f(t)})};window.setInterval=function(f,ms){var a=0;return si(function(){var n=Date.now();if(H()&&n-a<1000)return;a=n;f()},ms)}})();" : "") + "try{localStorage.setItem('STUDIO_crossover','0');localStorage.setItem('STUDIO_inv',JSON.stringify({warned:true}));localStorage.setItem('STUDIO_fastctl','1')}catch(e){}; (function(){ // (a number is sent as text, as a real socket does)\nvar S=WebSocket.prototype.send;WebSocket.prototype.send=function(d){return S.call(this,typeof d==='number'?String(d):d)}})();" });
   const p = L.page; await p.evaluate(m => { if (!m) __synInv.set(true); __synSquad.set(true); }, E.MANUAL);
   await p.evaluate(() => document.querySelector('#play').click()); t0 = Date.now(); n = 0; setInterval(news, 50);
   const see = () => p.evaluate(() => ({ note: __synSquad.note, wings: __synSquad.wings.map(w => w.n + ':' + w.st + (w.why ? '(' + w.why + ')' : '')), m: Object.entries(__synSquad.m).map(([k, m]) => k + ':' + m.id + ' ' + m.st + ' tgt ' + m.target), mates: __synInv.I && __synInv.I.mates && __synInv.I.mates.length }));
   const poll = setInterval(async () => { try { const t = await p.evaluate(() => Object.values(__synSquad.m).filter(m => m.alive && m.target != null).map(m => m.target)); if (t.length > 1) { looks++; if (new Set(t).size === t.length) split++; } } catch (e) {} }, 500);
-  let over = false;
-  for (let i = 0; i < 5; i++) { await p.waitForTimeout(SECS * 200); console.log(((Date.now() - t0) / 1000 | 0) + 's', JSON.stringify(await see())); if (E.OVER && i === 2 && !over) { over = true; const f = p.frames().find(f => /yc-wing:1/.test(f.name())); await f.evaluate(() => location.reload()); } }
+  if (E.BAD) await p.evaluate(() => { const i = setInterval(() => { const w = __synSquad.wings[0]; if (w && w.el) { clearInterval(i); w.st = 'refused'; w.why = 'its window failed (test)'; } }, 20); });
+  let over = false, w0 = null; const words = () => Object.fromEntries(log.concat(Object.values(ships)).map(s => [s.id, s.words]));
+  for (let i = 0; i < 5; i++) { await p.waitForTimeout(SECS * 200); console.log(((Date.now() - t0) / 1000 | 0) + 's', JSON.stringify(await see())); if (E.OVER && i === 2 && !over) { over = true; const f = p.frames().find(f => /yc-wing:1/.test(f.name())); await f.evaluate(() => location.reload()); }
+    if (i === 2 && (E.LEADOUT || E.HIDE)) { w0 = words(); if (E.HIDE) await p.evaluate(() => { window.__hid = true; }); if (E.LEADOUT) console.log('lead out:', await p.evaluate(() => { const g = window.__sbGameObj || Object.values((window.module && module.exports.settings) || {}).find(x => x && x.killed && x.mode); if (!g) return 'no game'; g.killed(0, true, { score: 1, kills: 0, deaths: 3, wave: 1, gameover: true, mode: 'invasion' }); return 'ok'; })); } }
+  if (w0) { const w1 = words(); console.log('words sent since:', JSON.stringify(Object.fromEntries(Object.keys(w1).map(k => [k, w1[k] - (w0[k] || 0)])), null, 0), 'over', SECS * .4, 's'); console.log('bg ticks', JSON.stringify(await Promise.all(p.frames().map(f => f.evaluate(() => window.__ycBg && window.__ycBg.ticks).catch(() => null))))); }
   await p.screenshot({ path: OUT + '/squad.png' }); clearInterval(poll);
   if (E.REC) { const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.evaluate(() => __synInv.saveRec())]); await dl.saveAs(E.REC); }
   console.log('joins', JSON.stringify(joins)); log.concat(Object.values(ships)).forEach(s => console.log(' ', s.id, s.name, 'words', s.words, 'shots', s.shots, 'hits', s.hits, 'kills', s.kills, 'gems', s.got, 'deaths', s.deaths, s.leftAt != null ? 'left at ' + s.leftAt + 's' : ''));

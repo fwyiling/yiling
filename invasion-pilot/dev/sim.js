@@ -7,6 +7,8 @@
 // at you, some matches with a detour up close), how well they aim, what a rock
 // takes to break, how often weapons drop.
 const fs = require('fs'), D = require(__dirname + '/ships.json'), W0 = process.env.CLIENT || __dirname + '/../../clients/studio-client.user.js';
+// (a gem taken stays in sight until the server's word on it: about a ping)
+const GLAG = +(process.env.GEMLAG || 8);
 const src = fs.readFileSync(process.env.CORE || W0, 'utf8');
 const C = new Function(src.slice(src.indexOf('/*{INVCORE*/'), src.indexOf('/*}INVCORE*/')) + 'return InvCore')();
 if (process.env.P) Object.assign(C.TU, JSON.parse(process.env.P));      // e.g. P='{"low":.3}'
@@ -21,7 +23,7 @@ function rng(s) { return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s
 // (o: { wave, ship, lvl }: only that wave, from that ship, until its aliens are dead)
 function run(seed, secs, verbose, o) {
   const R = rng(seed), B = C.create(), st = { deaths: 0, kills: 0, rocks: 0, dmg: 0, wave: 0, cpu: 0, n: 0, by: {}, ups: [], states: {}, shots: 0, hits: 0, done: false };
-  let code = o && o.ship || +process.env.SHIP || 101, lvl = o && o.lvl ? o.lvl.slice() : [0, 0, 0, 0, 0, 0, 0, 0], sp, me, bolts = [], mine = [], aliens = [], rocks = [], gems = [], id = 1, q = [], waveAt = 0, queue = [], lives = 4;
+  let code = o && o.ship || +process.env.SHIP || 101, lvl = o && o.lvl ? o.lvl.slice() : [0, 0, 0, 0, 0, 0, 0, 0], sp, me, bolts = [], mine = [], aliens = [], rocks = [], gems = [], taken = [], id = 1, q = [], waveAt = 0, queue = [], lives = 4;
   function spec() {
     const T = D.ships[code], s = T.specs, L = T.level, l = i => lvl[i];
     const guns = T.lasers.map(g => ({ ...g, d: mix(g.damage, l(4), L), S: mix(g.speed, l(5), L), next: 0 })).sort((a, b) => b.d * b.number - a.d * a.number);
@@ -65,7 +67,7 @@ function run(seed, secs, verbose, o) {
       const p = { ...me }; for (let i = 0; i < LAG; i++) { const z = q[i] || out; C.phys(p, z.aim, z.up, z.glide); }
       const fwd = o => ({ ...o, x: wr(o.x + o.vx * LAG), y: wr(o.y + o.vy * LAG) });
       out = C.tick(B, { now: t / 60 * 1000 + 1, rcs: process.env.RCS !== '0', grow: code !== 604, half: HALF, me: { ...p, rad: sp.T.radius, shieldMax: sp.shield, genMax: sp.gen, regen: sp.greg, gemCap: sp.cap, tier: sp.L }, gun: { S: g.S, k: 1, cost: g.d * g.number },
-        aliens: aliens.filter(see).map(a => ({ ...fwd(a), tr: a.to == null ? a.r : a.to, dash: a.dash > 0, dv: .004 * at(D.aliens[a.code].laser_speed, a.lv), sv: .004 * at(D.aliens[a.code].speed, a.lv), inr: Math.exp(Math.log(.5) * at(D.aliens[a.code].accel, a.lv) / 3000) })), rocks: rocks.filter(see).map(fwd), gems: gems.filter(see).map(x => ({ x: x.x, y: x.y, v: x.v, age: (t - x.t) / 60 })), picks: boxes.filter(see).map(x => ({ x: x.x, y: x.y, code: x.code, age: (t - x.t) / 60 })), weapons: bar.map(w => ({ code: w.code, ammo: w.ammo, ready: t >= w.next && !(w.code >= 40 && w.code < 50) })),
+        aliens: aliens.filter(see).map(a => ({ ...fwd(a), tr: a.to == null ? a.r : a.to, dash: a.dash > 0, dv: .004 * at(D.aliens[a.code].laser_speed, a.lv), sv: .004 * at(D.aliens[a.code].speed, a.lv), inr: Math.exp(Math.log(.5) * at(D.aliens[a.code].accel, a.lv) / 3000) })), rocks: rocks.filter(see).map(fwd), gems: gems.concat(taken = taken.filter(g => t - g.gone < GLAG)).filter(see).map(x => ({ x: x.x, y: x.y, v: x.v, age: (t - x.t) / 60 })), picks: boxes.filter(see).map(x => ({ x: x.x, y: x.y, code: x.code, age: (t - x.t) / 60 })), weapons: bar.map(w => ({ code: w.code, ammo: w.ammo, ready: t >= w.next && !(w.code >= 40 && w.code < 50) })),
         wave: st.wave, left: aliens.length, rocksLeft: rocks.length, bolts: bolts.map(b => ({ x: b.x0, y: b.y0, a: b.a, S: b.S, vx: b.vx, vy: b.vy, age: b.age + LAG / 60, dmg: b.d, r: b.r })), far: aliens.map(a => ({ x: a.x, y: a.y })).concat(rocks.map(r => ({ x: r.x, y: r.y, rock: true }))) });
       st.cpu += Number(process.hrtime.bigint() - t0) / 1e6; st.n++; st.states[out.state] = (st.states[out.state] || 0) + 1; { const w = st.ws = st.ws || {}, q2 = w[st.wave] = w[st.wave] || { s: 0, d: 0, st: {} }; q2.s += .05; q2.st[out.state] = (q2.st[out.state] || 0) + .05; }
       if (out.use && !process.env.NOUSE && !(st.uAt > t - 24)) {
@@ -107,7 +109,7 @@ function run(seed, secs, verbose, o) {
     aliens.slice().forEach(a => { const Z = Q.SENDS[a.code + ':' + a.lv]; if (Z && t >= a.send) { a.send = t + 60 * Z[3]; if (aliens.length < 120) for (let i = 0; i < Z[2]; i++) alien(Z[0], Z[1], a.x + (R() - .5) * 12, a.y + (R() - .5) * 12, true); } });
     const brk = []; rocks = rocks.filter(r => { if (r.hp > 0 && !(st.wave && !aliens.length && !queue.length && r.hp < r.rad * r.rad * V.rock * .5)) return true; st.rocks++; const v = Math.min(6, r.g), left = r.g - v; if (st.wave) { gem(r.x, r.y, v, 1); st.rg = (st.rg || 0) + v; } const B2 = st.wave ? Q.W[st.wave - 1].box : [10, 11]; if (B2.length && R() < V.box) drop(r.x, r.y, pick(B2)); if (r.rad >= 2) brk.push([r, left]); return false; });
     brk.forEach(([r, left]) => { const a = R() * 6.28; [0, 1].forEach(k => rock({ x: wr(r.x + Math.cos(a + k * PI) * r.rad * .6), y: wr(r.y + Math.sin(a + k * PI) * r.rad * .6), vx: r.vx + Math.cos(a + k * PI) * .12, vy: r.vy + Math.sin(a + k * PI) * .12, rad: r.rad * (.66 + R() * .18), g: left / 2 })); });
-    gems = gems.filter(g => { if (hy(wr(g.x - me.x), wr(g.y - me.y)) < sp.T.radius + 2 && me.gems < sp.cap) { me.gems = Math.min(sp.cap, me.gems + g.v); got += g.v; if (g.rock) st.rgot = (st.rgot || 0) + g.v; return false; } if (g.rock && t - g.t >= 600 && me.gems >= sp.cap) st.rg -= g.v; return t - g.t < 600; });
+    gems = gems.filter(g => { if (hy(wr(g.x - me.x), wr(g.y - me.y)) < sp.T.radius + 2 && me.gems < sp.cap) { me.gems = Math.min(sp.cap, me.gems + g.v); got += g.v; if (g.rock) st.rgot = (st.rgot || 0) + g.v; if (GLAG) taken.push({ ...g, gone: t }); return false; } if (g.rock && t - g.t >= 600 && me.gems >= sp.cap) st.rg -= g.v; return t - g.t < 600; });
     for (const a of aliens) {
       const A = D.aliens[a.code], dx = wr(me.x - a.x), dy = wr(me.y - a.y), d = hy(dx, dy), S = at(A.laser_speed, a.lv), dps = at(A.damage, a.lv), front = Q.FRONT[a.code];
       a.hp = Math.min(a.max, a.hp + at(A.regen, a.lv) / 60);

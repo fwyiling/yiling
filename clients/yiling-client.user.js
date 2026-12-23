@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Yiling Client
 // @namespace    yiling
-// @version      2.8.4
+// @version      2.8.5
 // @description  Starblast.io client: smoother frames, FOV zoom and wide view, full map radar with names, big radar, ESP, Aim Assist, Dodge Assist, Duel Pilot, combat hotkeys, auto upgrade, allies & enemies marks, low-poly gems and asteroids. \ opens the settings (with a guide).
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -35,10 +35,22 @@ window.__studioBrand = "YILING CLIENT";
     };
   } catch (e) {
   }
-  var raf = window.requestAnimationFrame.bind(window), q = [], id = 0, last = -1e9, n = 0, busy = false;
+  var raf = window.requestAnimationFrame.bind(window), q = [], id = 0, last = -1e9, n = 0, busy = false, asked = false;
+  function ask() {
+    if (!asked) {
+      asked = true;
+      raf(function(t) {
+        asked = false;
+        turn(t);
+      });
+    }
+  }
+  window.__ycTurn = function() {
+    if (q.length) turn(performance.now());
+  };
   function turn(t) {
     if (t - last < 30) {
-      raf(turn);
+      ask();
       return;
     }
     last = t;
@@ -60,7 +72,7 @@ window.__studioBrand = "YILING CLIENT";
     q.push({ id: ++id, f });
     if (!busy) {
       busy = true;
-      raf(turn);
+      ask();
     }
     return id;
   };
@@ -88,6 +100,86 @@ window.__studioBrand = "YILING CLIENT";
       });
     });
   }).observe(document, { childList: true, subtree: true });
+})();
+(function() {
+  "use strict";
+  var B = window.__ycBg = { jobs: [], want: null, on: false, ticks: 0 }, W = null;
+  var raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window), q = new Map(), id = 0, wing = !!window.__ycWing;
+  function real(i) {
+    q.get(i).r = raf(function(t) {
+      var c = q.get(i);
+      if (c) {
+        q.delete(i);
+        c.f(t);
+      }
+    });
+  }
+  if (!wing) {
+    window.requestAnimationFrame = function(f) {
+      q.set(++id, { f, r: 0 });
+      if (!B.on) real(id);
+      return id;
+    };
+    window.cancelAnimationFrame = function(i) {
+      var c = q.get(i);
+      if (c) {
+        q.delete(i);
+        if (c.r) caf(c.r);
+      }
+    };
+  }
+  function safe(f, a) {
+    try {
+      f(a);
+    } catch (e) {
+      setTimeout(function() {
+        throw e;
+      });
+    }
+  }
+  function tick() {
+    if (!B.on) return;
+    if (!document.hidden) return look();
+    B.ticks++;
+    var now = performance.now();
+    if (wing) window.__ycTurn();
+    else {
+      var L = Array.from(q.keys());
+      L.forEach(function(i) {
+        var c = q.get(i);
+        if (c) {
+          q.delete(i);
+          if (c.r) caf(c.r);
+          safe(c.f, now);
+        }
+      });
+    }
+    B.jobs.forEach(function(j) {
+      if (now - j.at >= j.ms) {
+        j.at = now;
+        safe(j.f);
+      }
+    });
+  }
+  function look() {
+    var on = document.hidden && (wing || !!(B.want && B.want()));
+    if (on === B.on) return;
+    if (on && !W) {
+      try {
+        W = new Worker(URL.createObjectURL(new Blob(["var t=0;onmessage=function(e){clearInterval(t);if(e.data)t=setInterval(function(){postMessage(0)},33)}"], { type: "text/javascript" })));
+        W.onmessage = tick;
+      } catch (e) {
+        return;
+      }
+    }
+    B.on = on;
+    W.postMessage(on);
+    if (!on) q.forEach(function(c, i) {
+      if (!c.r) real(i);
+    });
+  }
+  document.addEventListener("visibilitychange", look);
+  setInterval(look, 1e3);
 })();
 window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", novao: "STUDIO_novao", gov: "STUDIO_gov" }, govDefault: "1" };
 (function() {
@@ -1519,7 +1611,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1";
   }
   FXV.lightfx = LS("effets") === "0";
-  window.__studio = { version: "2.8.4", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.8.5", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
   var OL = new WeakMap(), OLS = [];
   CORE.whenClass(function(p) {
     return typeof p.getInstance === "function" && /new THREE\.Mesh\(this\.[\w$]+,/.test(String(p.getInstance));
@@ -10657,7 +10749,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           }
           return last || { a: Math.atan2(y0, x0), t: 0, d: hy(x0, y0), hit: false };
         }
-        var TU = { ttd: 2.5, burst: 2.2, give: 0.11, back: 1.02, keep: 1.48, thr: 0.08, bolt: 3.21, nose: 0.133, cone: 0.556, mine: 27.7, rocks: 43.8, early: 0, full: 0.841, kite: 0.218, gem: 0.875, pull: 928e-5, thrA: 0.229, rng: 33.2, bw: 0.0558, esc: 0.758, sure: 20, ram: 1.94, ramKeep: 2.91, ramNose: 3.07, stall: 4.39, fight: 17.7, sweep: 0.0308, sweepD: 131, worth: 1.39, cells: 0.682, first: 1, big: 3, grab: 0.0536, grabD: 80, grabK: 0.311, grabL: 1.98, crowd: 1.83, res: 60, front: 0.49, rockV: 1.25, seek: 0.185, calm: 0.15, run: 5, hold: 0.6, press: 0.3, herd: 10, ahead: 25, flock: 0.2, scoop: 0.8, turnB: 0.3, share: 35, focus: 12, cover: 32, near: 22, nearV: 9, small: 6, bump: 0.12, bumpR: 2.6, far: 1.4, shy: 1, rush: 1, spare: 0.7, edge: 4 };
+        var TU = { ttd: 2.5, burst: 2.2, give: 0.11, back: 1.02, keep: 1.48, thr: 0.08, bolt: 3.21, nose: 0.133, cone: 0.556, mine: 27.7, rocks: 43.8, early: 0, full: 0.841, kite: 0.218, gem: 0.875, pull: 928e-5, thrA: 0.229, rng: 33.2, bw: 0.0558, esc: 0.758, sure: 20, ram: 1.94, ramKeep: 2.91, ramNose: 3.07, stall: 4.39, fight: 17.7, sweep: 0.0308, sweepD: 131, worth: 1.39, cells: 0.682, first: 1, big: 3, grab: 0.0536, grabD: 80, grabK: 0.311, grabL: 1.98, crowd: 1.83, res: 60, front: 0.49, rockV: 1.25, seek: 0.185, calm: 0.15, run: 5, hold: 0.6, press: 0.3, herd: 10, ahead: 25, flock: 0.2, scoop: 0.8, turnB: 0.3, share: 35, focus: 12, cover: 32, flow: 1, lead: 22, near: 22, nearV: 9, small: 6, bump: 0.12, bumpR: 2.6, far: 1.4, shy: 1, rush: 1, spare: 0.7, edge: 4 };
         var WP = {
           10: { n: "Rockets", dmg: 50, area: 20, v: 250, arm: 0, seek: 1 },
           11: { n: "Missiles", dmg: 150, area: 30, v: 160, arm: 60, seek: 1 },
@@ -10945,11 +11037,21 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             }
           });
           B.grab = grab ? { x: grab.x, y: grab.y } : null;
+          B.had = (B.had || []).filter(function(g) {
+            return I.now - g.at < 900;
+          });
+          I.gems.forEach(function(g) {
+            if (hy(wr(g.x - me.x, half), wr(g.y - me.y, half)) < me.rad + 0.8 && !had(g)) B.had.push({ x: g.x, y: g.y, at: I.now });
+          });
+          function had(g) {
+            for (var z = 0; z < B.had.length; z++) if (hy(wr(g.x - B.had[z].x, half), wr(g.y - B.had[z].y, half)) < 1) return true;
+            return false;
+          }
           if (!grab && !B.away && state !== "FIGHT" && me.gems < me.gemCap) {
             var sb = 1e9;
             I.gems.forEach(function(g) {
               var d = hy(wr(g.x - me.x, half), wr(g.y - me.y, half));
-              if (theirs(g, d, true) || bigs.length && beside(g) || clean && d > TU.near + TU.nearV * g.v) return;
+              if (had(g) || theirs(g, d, true) || bigs.length && beside(g) || clean && d > TU.near + TU.nearV * g.v) return;
               var sc2 = d - g.v * 0.5 - (B.sweep && hy(wr(g.x - B.sweep.x, half), wr(g.y - B.sweep.y, half)) < 3 ? 8 : 0);
               if (d < TU.sweepD && d / (me.top * 60) + 0.4 < 10 - (g.age || 0) && sc2 < sb) {
                 sb = sc2;
@@ -10983,7 +11085,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           var full = me.gems >= me.gemCap, gems = [];
           if (!full) I.gems.forEach(function(g) {
             var d = hy(wr(g.x - me.x, half), wr(g.y - me.y, half));
-            if (d < 60 && !(d > 12 && theirs(g, d, true))) gems.push({ x: g.x, y: g.y, v: Math.min(20, g.v), d });
+            if (d < 60 && !had(g) && !(d > 12 && theirs(g, d, true))) gems.push({ x: g.x, y: g.y, v: Math.min(20, g.v), d });
           });
           I.picks.forEach(function(g) {
             var d = hy(wr(g.x - me.x, half), wr(g.y - me.y, half));
@@ -10993,12 +11095,28 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             return p.d - q2.d;
           });
           gems = gems.slice(0, 10);
+          var then = null, run = TU.flow && goal && (goal === grab || goal === sweep);
+          if (run) {
+            var tb = 1e9;
+            gems.forEach(function(g) {
+              var d = hy(wr(g.x - goal.x, half), wr(g.y - goal.y, half));
+              if (d > 2 && d - g.v * 0.5 < tb) {
+                tb = d - g.v * 0.5;
+                then = g;
+              }
+            });
+          }
+          var gox = goal ? wr(goal.x - me.x, half) : 0, goy = goal ? wr(goal.y - me.y, half) : 0, thx = then ? wr(then.x - me.x, half) : 0, thy = then ? wr(then.y - me.y, half) : 0, leg = then ? hy(thx - gox, thy - goy) : 0;
           var heads = [], N = 12;
           for (i = 0; i < N; i++) heads.push(i / N * 2 * PI);
           if (sol) heads.push(sol.a);
           if (gems[0]) heads.push(Math.atan2(wr(gems[0].y - me.y, half), wr(gems[0].x - me.x, half)));
           if (gems[1]) heads.push(Math.atan2(wr(gems[1].y - me.y, half), wr(gems[1].x - me.x, half)));
           if (goal) heads.push(Math.atan2(wr(goal.y - me.y, half), wr(goal.x - me.x, half)));
+          if (run && TU.lead) {
+            heads.push(Math.atan2(goy - me.vy * TU.lead, gox - me.vx * TU.lead));
+            if (then) heads.push(Math.atan2(thy - me.vy * TU.lead, thx - me.vx * TU.lead));
+          }
           if (B.aim != null) heads.push(B.aim);
           var STEP = 5, M = 14, ms = I.bolts, bx = [], ths = [], rks = [];
           for (i = 0; i < ms.length; i++) {
@@ -11045,7 +11163,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             if (u === 3 && (h >= N || !sol || !TU.run || mining || !aliens.length)) continue;
             var on = u === 1 || u === 3, gl = u === 0 && I.rcs;
             var q = { x: 0, y: 0, vx: me.vx, vy: me.vy, r: me.r, stun: me.stun || 0, top: me.top, inr: me.inr, turn: me.turn, fric: me.fric };
-            var cost = 0, dmg = 0, got = {}, hitB = {}, px = 0, py = 0, w = 1;
+            var cost = 0, dmg = 0, got = {}, hitB = {}, px = 0, py = 0, w = 1, over = 0;
             for (j = 1; j <= M; j++) {
               var hj = heads[h], oj = on, gj = gl;
               if (u === 3 && j > TU.run) {
@@ -11110,6 +11228,10 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
                 got[i] = 1;
                 cost -= TU.gem * w * (0.12 + 0.035 * gems[i].v) * (B.away ? 0.5 : 1);
               }
+              if (run && !over) {
+                var sx = q.x - px, sy = q.y - py, s2 = sx * sx + sy * sy, s1 = s2 > 0 ? Math.max(0, Math.min(1, ((gox - px) * sx + (goy - py) * sy) / s2)) : 0;
+                if (hy(gox - px - sx * s1, goy - py - sy * s1) < me.rad + 1) over = j;
+              }
               px = q.x;
               py = q.y;
             }
@@ -11121,7 +11243,10 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             if (gems.length && (!tgt || mining || tgt.d > 26 || B.away)) {
               for (i = 0; i < Math.min(3, gems.length); i++) if (!got[i]) cost += TU.pull * hy(wr(gems[i].x - me.x, half) - q.x, wr(gems[i].y - me.y, half) - q.y) / (i + 1) * (B.away ? TU.scoop : 1);
             }
-            if (goal) cost += (grab ? TU.grab : sweep ? TU.sweep : 0.02) * hy(wr(goal.x - me.x, half) - q.x, wr(goal.y - me.y, half) - q.y);
+            if (run) {
+              var gw = grab ? TU.grab : TU.sweep, ex2 = q.x + q.vx * 12, ey2 = q.y + q.vy * 12;
+              cost += gw * (!over ? hy(gox - q.x, goy - q.y) + leg : (then ? hy(thx - ex2, thy - ey2) : 0) + TU.flow * (over / M * 6 - 8 * Math.min(1, hy(q.vx, q.vy) / me.top)));
+            } else if (goal) cost += (grab ? TU.grab : sweep ? TU.sweep : 0.02) * hy(gox - q.x, goy - q.y);
             if ((state === "WAIT" || state === "READY UP") && u !== 2) cost += 0.1;
             if (B.aim != null) cost += 0.05 * Math.abs(sd(heads[h], B.aim)) / PI + (on !== B.up ? 0.03 : 0);
             if (dmg < least) least = dmg;
@@ -11211,6 +11336,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         }
         return h && g.display && typeof g.display.kill === "function" && g[GN.scene] ? h : null;
       }
+      function bgEvery(f, ms) {
+        setInterval(f, ms);
+        window.__ycBg.jobs.push({ f, ms, at: 0 });
+      }
+      window.__ycBg.want = function() {
+        return IV.on || !!(IV.squad && IV.squad.on);
+      };
       function ivSave() {
         try {
           localStorage.setItem(IV_KEY, JSON.stringify({ readout: IV.readout, warned: IV.warned, ship: IV.ship }));
@@ -11699,7 +11831,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         }
         return L;
       }
-      if (SQ) setInterval(function() {
+      if (SQ) bgEvery(function() {
         if (WG || SQ.on) try {
           sqPublish();
         } catch (e) {
@@ -11719,20 +11851,21 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         IV.on = true;
         window.__ycWingIn = function(j) {
           if (j.name === "welcome") {
-            if (String(j.data.systemid) !== WG.sys || !j.data.mode || j.data.mode.id !== "invasion") say("refused", "the lobby is gone");
+            if (String(j.data.systemid) !== WG.sys || !j.data.mode || j.data.mode.id !== "invasion") W0.no = true, say("refused", "the lobby is gone");
             else {
               say("joining");
             }
           } else if (j.name === "entered") {
             W0.in = true;
             say("flying");
-          } else if (j.name === "cannot_join") say("refused", "the lobby is full");
-          else if (j.name === "error") say("refused", String(j.data).slice(0, 120));
+          } else if (j.name === "cannot_join") W0.no = true, say("refused", "the lobby is full");
+          else if (j.name === "error") W0.no = true, say("refused", String(j.data).slice(0, 120));
         };
         var ev = setInterval(function() {
           var m = document.querySelector(".modal"), p = m && m.style.display === "block" && began && m.querySelector(".modalbody p");
           if (!p || W0.st === "refused") return;
           clearInterval(ev);
+          if (W0.asked) W0.no = true;
           say(W0.asked ? "refused" : "notfound", String(p.textContent).slice(0, 120));
         }, 300);
         var iv = setInterval(function() {
@@ -11766,7 +11899,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         }, 250);
       })();
       else (function lead2() {
-        var box = null, alien = 0, seen = 0;
+        var box = null, seen = 0;
         function others() {
           var now = Date.now(), mine = {}, n = 0, k;
           mine[myId()] = 1;
@@ -11819,6 +11952,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             if (SQ.sys !== sys) return;
             var was = SQ.listed;
             SQ.listed = y ? y.open === false ? "closed" : "open" : "no";
+            if (y) SQ.there = +y.players || 0;
             if (was !== SQ.listed) SQ.say(0, "server list: " + SQ.listed, y ? "time " + y.time + ", players " + y.players : "");
           }, function() {
             if (SQ.listed == null) {
@@ -11972,9 +12106,9 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           }
           if (!on) clear("");
           SQ.changed && SQ.changed();
-          hkToast(on ? "On: 3 wingmen join once you're in an Invasion lobby of your own" : "Off: the wingmen have left", "Squad");
+          hkToast(on ? "On: 3 wingmen join once you're in an Invasion lobby" : "Off: the wingmen have left", "Squad");
         };
-        setInterval(function() {
+        bgEvery(function() {
           if (!SQ.on) return;
           var w = window.__synWelcome, sys = w && w.data && w.data.systemid, now = Date.now(), g = getGS();
           if (!inGame() || !ivMode() || sys == null || myId() == null) {
@@ -11996,6 +12130,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             clear();
             SQ.sys = String(sys);
             SQ.done = SQ.shut = false;
+            SQ.want = 3;
+            SQ.there = 0;
             SQ.at = now;
             SQ.lookAt = 0;
             SQ.listed = null;
@@ -12005,17 +12141,6 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           var coming = SQ.wings.some(function(x) {
             return x.el && (x.st === "loading" || x.st === "joining" || x.st === "flying" && !SQ.m[x.n]);
           });
-          alien = !coming && others() ? alien || now : 0;
-          if (alien && now - alien > 4e3) {
-            if (!SQ.done || SQ.wings.length) {
-              SQ.say(0, "another player is here", SQ.wings.length + " wings sent in before");
-              hkToast(SQ.wings.length ? "Another player is here: the wingmen left to make room" : "Another player is here, so the wingmen stay out. For the squad: \\ > Combat > Start my own lobby", "Squad");
-              clear();
-            }
-            SQ.done = true;
-            SQ.note = "another player is in this lobby, so the wingmen stay out of it: they only join one you have to yourself";
-            return;
-          }
           var shut = SQ.listed === "closed" || IV.wave > 0 && IV.left > 0;
           if (!SQ.done && SQ.wings.length < 3 && !shut && SQ.listed !== "open" && now - SQ.lookAt > 1500) {
             SQ.lookAt = now;
@@ -12038,7 +12163,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             }
             if (x.el && x.st === "refused") {
               drop(x);
-              SQ.done = true;
+              if (x.no) SQ.done = true;
             }
           });
           if (!SQ.done && shut && SQ.wings.length < 3) {
@@ -12047,7 +12172,17 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             SQ.say(0, "too late", "wave " + IV.wave + ", list " + SQ.listed);
             if (!SQ.wings.length) hkToast("This lobby has closed. Turn Squad on first, then join a new one", "Squad");
           }
-          if (!SQ.done && !alien && now - SQ.at > 1200 && (SQ.listed === "open" || SQ.listed === "no" && now - SQ.at > 12e3 && server()) && SQ.wings.length < 3) {
+          if (!SQ.done && now - SQ.at > 1800 && (SQ.listed === "open" || SQ.listed === "no" && now - SQ.at > 12e3 && server()) && SQ.wings.length < 3) {
+            if (!SQ.wings.length) {
+              var there = Math.max(others(), (SQ.there || 1) - 1);
+              SQ.want = Math.max(0, Math.min(3, 4 - there));
+              SQ.say(0, there + " other players here", SQ.want + " wingmen go in");
+            }
+            if (SQ.wings.length >= SQ.want) {
+              SQ.done = true;
+              if (!SQ.want) SQ.note = "this lobby is nearly full: the last place is left for a player";
+              return;
+            }
             if (!box) {
               sqStyle();
               box = document.createElement("div");
@@ -12062,7 +12197,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             return !x.el && x.why;
           })[0];
           if (SQ.shut && !SQ.wings.length) SQ.note = "this lobby has closed (it does when the aliens come): leave Squad on and join a new one";
-          if (SQ.wings.length) SQ.note = up + " of 3 with you" + (bad ? " \xB7 wing " + bad.n + ": " + bad.why : "");
+          if (SQ.wings.length) SQ.note = up + " of " + SQ.want + " with you" + (SQ.want < 3 ? " (one place left for a player)" : "") + (bad ? " \xB7 wing " + bad.n + ": " + bad.why : "");
+          if (up && g && g.gameover) SQ.note += " \xB7 they fly on until you leave this page";
           SQ.wings.forEach(function(x) {
             if (!x.el) return;
             var m = SQ.m[x.n], t = x.st !== "flying" ? x.st : m ? m.alive ? (m.code ? shipName(m.code) + " \xB7 " : "") + String(m.st).toLowerCase() : "respawning" : "ready";
@@ -12276,6 +12412,9 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       setInterval(function() {
         pump(false);
       }, 16);
+      window.__ycBg.jobs.push({ f: function() {
+        pump(false);
+      }, ms: 16, at: 0 });
       var GI = { owner: null, key: null, tried: 0 };
       function gameInput() {
         var o = GI.owner, v = o && o[GI.key];
@@ -13103,7 +13242,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     });
     return row("Invasion Pilot (plays Invasion for you, solo; unranked)", "data-iv-on", V.on) + '<div class="option">Invasion ship to work up to<select data-iv-ship style="' + SEL_CSS + '">' + ships.map(function(x) {
       return '<option value="' + x.code + '"' + (x.code === V.ship ? " selected" : "") + ">" + hkEsc(x.name) + " (T" + x.tier + ")</option>";
-    }).join("") + "</select></div>" + (V.squad && V.squad.set ? row("Squad: 3 wingmen in your lobby, flown by the pilot (works with you flying too)", "data-iv-sq", V.squad.on) + '<div class="option" style="display:block;font-size:12px;opacity:.85" data-iv-sqn></div><div class="option">Invasion in a lobby of your own, for the squad<button type="button" data-iv-empty>Start my own lobby</button></div>' : "") + row("Invasion Pilot readout on screen", "data-iv-ro", V.readout) + '<div class="option">Invasion recording (your last 3 matches, for tuning the pilot; no names or chat)<button data-iv-rec style="' + SEL_CSS + '">Save file</button></div>';
+    }).join("") + "</select></div>" + (V.squad && V.squad.set ? row("Squad: 3 wingmen in your lobby, flown by the pilot (works with you flying too)", "data-iv-sq", V.squad.on) + '<div class="option" style="display:block;font-size:12px;opacity:.85" data-iv-sqn></div><div class="option">Invasion in a new lobby, with all 3 wingmen<button type="button" data-iv-empty>Start my own lobby</button></div>' : "") + row("Invasion Pilot readout on screen", "data-iv-ro", V.readout) + '<div class="option">Invasion recording (your last 3 matches, for tuning the pilot; no names or chat)<button data-iv-rec style="' + SEL_CSS + '">Save file</button></div>';
   }
   function ivBind(P) {
     var V = window.__synInv, on = P.querySelector("[data-iv-on]"), sh = P.querySelector("[data-iv-ship]"), ro = P.querySelector("[data-iv-ro]");
@@ -13138,7 +13277,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       });
       (function note() {
         if (!sn.isConnected) return;
-        sn.textContent = V.squad.on ? "Squad: " + (V.squad.note || "") : "Only in public Invasion lobbies you have to yourself, unranked. They leave when another player joins. Runs 4 games at once: heavy on a weak PC.";
+        sn.textContent = V.squad.on ? "Squad: " + (V.squad.note || "") : "They join you in any open public Invasion lobby, unranked, and leave one place free for other players. Runs 4 games at once: heavy on a weak PC.";
         setTimeout(note, 500);
       })();
     }

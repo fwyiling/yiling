@@ -5,7 +5,7 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.8.4 (the app: 1.7.4, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.8.5 (the app: 1.7.5, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
@@ -78,6 +78,12 @@ Starblast's Christmas release rebuilt the game: three.js r187 now ships inline i
 
 ### 2.6.5 (app 1.5.5): the 2026-12-23 release
 - Names scrambled again; 26 client names mapped with `tools/remap-names.js` (scene `CS0n4r` -> `CxMl8z`, world `h5bGDM` -> `NE6VqU`, player ship `Y5OEvW` -> `kGRXJ5`), `index.js` updated. Nothing else needed.
+
+### 2.8.5 (app 1.7.5): wingmen stay with other players; four that don't stop each other; gems flown over
+- **Other players:** the leave-when-someone-comes rule is gone (the user's wish). How many go in is worked out once, before the first: 5 ships in all, so 1 of the lobby's 6 places stays free (`SQ.want`). Once in, they stay. Everything else about the squad's limits stands.
+- **Independent:** each wing is its own page with its own pilot. What still tied them: (1) one wing's window failing stopped the rest from being sent (now only the server's own refusal does, `w.no`); (2) a hidden tab: no frames, timers once a second. `window.__ycBg` (block after the wing boot block) runs frames and `bgEvery` jobs from a worker's timer there, only while the pilot or squad is on. (3) You out of lives: they already flew on; the note now says they end when the page is left. Still shared: one tab, one thread (same-origin frames), so a frozen or closed tab ends all four.
+- **Gems:** the plan was scored by how near the gem it *ended*, so it braked on it. Now what's left to fly is counted: to the gem, then to the one after it (`then`), with the speed kept (`TU.flow`), plus a heading against its drift (`TU.lead`) and no going back for a gem just flown over (`B.had`, 0.9 s). Simulator, 5 seed sets (17 runs a case): under 40% speed within 10 units of a gem 56-60% -> 25-29% of the time; deaths and gems per minute the same within the noise. `sim.js` now shows a taken gem for 8 ticks more (`GEMLAG`), as the server's word takes that long.
+- `squad.js`: STRANGERS, LEADOUT, HIDE, BAD.
 
 ### 2.8.4 (app 1.7.4): your own lobby for the squad
 - The user confirmed it: the wingmen stayed out because other players were in the lobby. The rule stays.
