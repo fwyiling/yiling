@@ -32,7 +32,7 @@ async function launch(o = {}) {
     if (/three\.min\.js/.test(u)) return route.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(process.env.THREE || (D + 'vendor/three.min.js')) });
     if (/webfontloader\.js/.test(u)) return route.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(D + 'vendor/webfontloader.js') });
     if (/blockadblock|mapGen|atcb|googletagmanager/.test(u)) return route.fulfill({ status: 200, contentType: 'application/javascript', body: '' });
-    if (/simstatus\.json/.test(u)) return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(SIM) });
+    if (/simstatus\.json/.test(u)) return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o.sim || SIM) });
     if (/dankdmitron\.dev\/api\/status\//.test(u)) { const id = +(u.match(/status\/(\d+)/) || [0, 1])[1]; const tags = ['[CA]', '|SA|', '{4L}', 'WT', '']; const pl = {}; for (let i = 0; i < 6 + id % 9; i++) pl[i] = { player_name: (tags[(i + id) % 5] ? tags[(i + id) % 5] + ' ' : '') + ['nova', 'vex', 'kai', 'ryu', 'zen', 'ash', 'lux', 'orb', 'pip'][i % 9] }; return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ players: pl }) }); }
     if (/rankings\.json/.test(u)) return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ratings: { America: [{ name: 'AAA', official_rating: 2500, id: '1' }], Europe: [{ name: 'BBB', official_rating: 2400, id: '2' }], Asia: [] } }) });
     return route.abort();
@@ -41,6 +41,7 @@ async function launch(o = {}) {
   const logs = []; page.on('console', m => logs.push(m.text())); page.on('pageerror', e => logs.push('PAGEERROR ' + e.message + ' ' + (e.stack||'').split('\n').slice(1,3).join(' ')));
   const st = { up: false, kill: false };
   await page.routeWebSocket(/starblast\.io:3002/, ws => {
+    if (o.server) return o.server(ws);
     let tick = 1000, timer = null, joined = false, t0 = Date.now();
     ws.onMessage(msg => {
       st.msgs = (st.msgs || 0) + 1; if (typeof msg !== 'string') { st.bin = (st.bin || 0) + 1; if (o.onBin) o.onBin(msg); return; }

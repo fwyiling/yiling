@@ -5,7 +5,7 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.7.2 (the app: 1.6.2, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.8.0 (the app: 1.7.0, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
@@ -78,6 +78,13 @@ Starblast's Christmas release rebuilt the game: three.js r187 now ships inline i
 
 ### 2.6.5 (app 1.5.5): the 2026-12-23 release
 - Names scrambled again; 26 client names mapped with `tools/remap-names.js` (scene `CS0n4r` -> `CxMl8z`, world `h5bGDM` -> `NE6VqU`, player ship `Y5OEvW` -> `kGRXJ5`), `index.js` updated. Nothing else needed.
+
+### 2.8.0 (app 1.7.0): the squad, and run and gun the owner's way
+- **Squad** (\ panel > Combat, off at every start; `window.__synSquad`): up to 3 wingmen in your Invasion lobby. Each is the real game page in a small iframe (`yc-wing:<n>:<systemid>:<name>`, `/#systemid`), started by the menu's own Play, so joining (proof of work included) is the game's own. The first block of the client sets up such a window: silent, 30 steps a second, drawn 5 times a second, no ad scripts. `InvCore` gets `I.mates`: small targets, rocks and pickups one ship each (`share`), big aliens (500+) together (`focus`), what's on a mate falling back is taken off it (`cover`).
+- **Its limits, on purpose**: public Invasion lobbies only, unranked (no ECP key), only while no other player is there (they leave within about 4 s of one showing up), no second try after a refusal (the server has its own limit per network: "Too many players from your network"), out of lives means out. A refused window would be sent to another lobby by the game: the join is stopped instead.
+- `node invasion-pilot/dev/squad.js` tests it with 4 pages on one mock server (LIMIT, STRANGER, MANUAL, OVER). How four together do against real waves isn't measured: the simulator flies one ship.
+- **Run and gun**: the owner's meaning is to kill what is ahead for its gems and keep the herd behind, not to turn back on the chasers. `TU.ahead`, `herd`, `flock`, `turnB`, `scoop`. Mercury on waves 2-5, unseen seeds: 1.7 deaths a wave against 2.2 for 2.7.2; bigger ships about even.
+- Game page of 23 December, 15:06: names scrambled again, all 27 found by pattern.
 
 ### 2.7.2 (app 1.6.2): run and gun, and the recorder says why it died
 - **Run and gun** (`InvCore`): the pilot can now switch RCS off (word bit 16384), so it keeps its speed while the nose turns back to shoot. Moves it weighs each tick: coast, engine, brake, and "engine for `TU.run`x5 ticks that way, then drift with the nose on the target". `TU.hold`: the more dangerous the surroundings, the nearer the edge of its gun range it fights. Only where the mode has `rcs_toggle` (`I.rcs`, `duRcsMode`), as for a player; without it the same moves use plain coasting.
