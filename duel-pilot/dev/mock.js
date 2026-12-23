@@ -72,7 +72,10 @@ async function launch(o = {}) {
   });
   await page.addInitScript("try{localStorage.setItem('AEGIS_intro_seen','1');localStorage.setItem('ACW_intro_seen','1');localStorage.setItem('force_server','1.2.3.4:3002')}catch(e){}");
   if (o.preInit) await page.addInitScript(o.preInit);
-  await page.addInitScript(client);
+  // (CL_LATE=<ms>: the client starts that long after the page (and any frame) has loaded, as a
+  // script manager that's late does)
+  const late = process.env.CL_LATE != null ? +process.env.CL_LATE : null;
+  await page.addInitScript(late == null ? client : 'addEventListener("load",function(){setTimeout(function(){(0,eval)(' + JSON.stringify(client) + ')},' + late + ')});');
   if (o.beforeGoto) await o.beforeGoto(page);
   await page.goto('https://starblast.io/', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(o.wait || 9000);

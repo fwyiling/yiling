@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Yiling Client
 // @namespace    yiling
-// @version      2.8.2
+// @version      2.8.3
 // @description  Starblast.io client: smoother frames, FOV zoom and wide view, full map radar with names, big radar, ESP, Aim Assist, Dodge Assist, Duel Pilot, combat hotkeys, auto upgrade, allies & enemies marks, low-poly gems and asteroids. \ opens the settings (with a guide).
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -1519,7 +1519,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1";
   }
   FXV.lightfx = LS("effets") === "0";
-  window.__studio = { version: "2.8.2", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.8.3", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
   var OL = new WeakMap(), OLS = [];
   CORE.whenClass(function(p) {
     return typeof p.getInstance === "function" && /new THREE\.Mesh\(this\.[\w$]+,/.test(String(p.getInstance));
@@ -2456,9 +2456,10 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     var list = document.scripts;
     for (var i = 0; i < list.length; i++) {
       var t = list[i].src ? "" : list[i].textContent;
-      if (t.length < 5e5 || t.indexOf('super("invasion","Invasion")') === -1) continue;
+      if (t.length < 5e5 || t.indexOf('super("invasion","Invasion")') === -1 || t.indexOf("<game-names>") !== -1 || t.indexOf("findGameNames") !== -1) continue;
       try {
         var R = findGameNames(t), changed = 0;
+        if (R.missing.length && document.readyState === "loading") return false;
         for (var k in R.names) if (GN[k] !== R.names[k]) {
           GN[k] = R.names[k];
           changed++;
@@ -2950,16 +2951,52 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             }
           } else Object.defineProperty(this, "using_gamepad", { value: v, writable: true, enumerable: true, configurable: true });
           try {
-            if (typeof this.startPrivateGame === "function") {
-              readGameNames();
-              window.__sbGameObj = this;
-            }
+            if (typeof this.startPrivateGame === "function") caught(this);
           } catch (e) {
           }
         }
       });
     } catch (e) {
     }
+    function caught(g) {
+      if (window.__sbGameObj) return;
+      readGameNames();
+      window.__sbGameObj = g;
+    }
+    var undo = null, iv = setInterval(function() {
+      if (window.__sbGameObj) {
+        clearInterval(iv);
+        if (undo) undo();
+        return;
+      }
+      var P = window.Settings && window.Settings.prototype, back = [];
+      if (undo || !P || typeof window.InvasionMode !== "function") return;
+      Object.getOwnPropertyNames(P).forEach(function(m) {
+        var d = Object.getOwnPropertyDescriptor(P, m), f = d && d.value;
+        if (m === "constructor" || typeof f !== "function" || !d.configurable || !d.writable) return;
+        var w = P[m] = function() {
+          if (!window.__sbGameObj) try {
+            for (var k in this) {
+              var v = this[k];
+              if (v && typeof v.startPrivateGame === "function") {
+                caught(v);
+                break;
+              }
+            }
+          } catch (e) {
+          }
+          return f.apply(this, arguments);
+        };
+        back.push(function() {
+          if (P[m] === w) P[m] = f;
+        });
+      });
+      undo = function() {
+        back.forEach(function(b) {
+          b();
+        });
+      };
+    }, 250);
   })();
   setInterval(function() {
     try {
@@ -11786,16 +11823,41 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             }
           });
         }
+        SQ.findEmpty = function() {
+          fetch("https://starblast.io/simstatus.json", { cache: "no-store" }).then(function(q) {
+            return q.json();
+          }).then(function(L) {
+            var home = ((window.__synWelcome || {}).data || {}).region, c = [], busy = 0;
+            L.forEach(function(v) {
+              (v.systems || []).forEach(function(x) {
+                if (x.mode !== "invasion" || x.survival || x.unlisted || x.open === false) return;
+                if (x.players > 0) busy++;
+                else c.push({ id: x.id, k: (v.location === home ? 0 : 1e3) + (+x.time || 0) });
+              });
+            });
+            c.sort(function(a, b) {
+              return a.k - b.k;
+            });
+            if (!c.length) {
+              hkToast("No empty Invasion lobby is open right now" + (busy ? " (" + busy + " open with players in)" : "") + ". Try again in a minute", "Squad");
+              return;
+            }
+            location.href = location.origin + "/#" + c[0].id;
+            location.reload();
+          }, function() {
+            hkToast("The game's server list didn't answer. Try again", "Squad");
+          });
+        };
         function server() {
           var m = /^wss?:\/\/([\w.-]+?)(?:\.starblast\.io)?:(\d+)/.exec(String((window.__synWelcome || {}).url || ""));
           return m ? (/^\d+-\d+-\d+-\d+$/.test(m[1]) ? m[1].replace(/-/g, ".") : m[1]) + ":" + m[2] : null;
         }
         function spawn(n, straight) {
-          var w = { n, straight, asked: false, st: "loading", why: "", el: null, loads: 0, at: Date.now() }, d = document.createElement("div"), f = document.createElement("iframe"), nm = String((getGS() || {}).player_name || "YILING").trim().slice(0, 13);
+          var w = { n, straight, asked: false, st: "loading", why: "", el: null, loads: 0, at: Date.now() }, d = document.createElement("div"), f = document.createElement("iframe");
           SQ.wings[n - 1] = w;
           d.className = "yc-wing";
           d.innerHTML = '<div class="h"><b>WING ' + n + "</b><span></span></div>";
-          f.name = "yc-wing:" + n + ":" + SQ.sys + ":" + encodeURIComponent(nm + " " + (n + 1));
+          f.name = "yc-wing:" + n + ":" + SQ.sys + ":yiling";
           f.setAttribute("tabindex", "-1");
           f.setAttribute("aria-hidden", "true");
           f.onload = function() {
@@ -11859,12 +11921,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           });
           alien = !coming && others() ? alien || now : 0;
           if (alien && now - alien > 4e3) {
-            if (SQ.wings.length) {
+            if (!SQ.done || SQ.wings.length) {
+              SQ.say(0, "another player is here", SQ.wings.length + " wings sent in before");
+              hkToast(SQ.wings.length ? "Another player is here: the wingmen left to make room" : "Another player is here, so the wingmen stay out. For the squad: \\ > Combat > Find an empty lobby", "Squad");
               clear();
-              hkToast("Another player is here: the wingmen left to make room", "Squad");
             }
             SQ.done = true;
-            SQ.note = "another player is in this lobby";
+            SQ.note = "another player is in this lobby, so the wingmen stay out of it: they only join one you have to yourself";
             return;
           }
           var shut = SQ.listed === "closed" || IV.wave > 0 && IV.left > 0;
@@ -12954,7 +13017,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     });
     return row("Invasion Pilot (plays Invasion for you, solo; unranked)", "data-iv-on", V.on) + '<div class="option">Invasion ship to work up to<select data-iv-ship style="' + SEL_CSS + '">' + ships.map(function(x) {
       return '<option value="' + x.code + '"' + (x.code === V.ship ? " selected" : "") + ">" + hkEsc(x.name) + " (T" + x.tier + ")</option>";
-    }).join("") + "</select></div>" + (V.squad && V.squad.set ? row("Squad: 3 wingmen in your lobby, flown by the pilot (works with you flying too)", "data-iv-sq", V.squad.on) + '<div class="option" style="display:block;font-size:12px;opacity:.85" data-iv-sqn></div>' : "") + row("Invasion Pilot readout on screen", "data-iv-ro", V.readout) + '<div class="option">Invasion recording (your last 3 matches, for tuning the pilot; no names or chat)<button data-iv-rec style="' + SEL_CSS + '">Save file</button></div>';
+    }).join("") + "</select></div>" + (V.squad && V.squad.set ? row("Squad: 3 wingmen in your lobby, flown by the pilot (works with you flying too)", "data-iv-sq", V.squad.on) + '<div class="option" style="display:block;font-size:12px;opacity:.85" data-iv-sqn></div><div class="option">Lobby with nobody in it, for the squad<button type="button" data-iv-empty>Find an empty lobby</button></div>' : "") + row("Invasion Pilot readout on screen", "data-iv-ro", V.readout) + '<div class="option">Invasion recording (your last 3 matches, for tuning the pilot; no names or chat)<button data-iv-rec style="' + SEL_CSS + '">Save file</button></div>';
   }
   function ivBind(P) {
     var V = window.__synInv, on = P.querySelector("[data-iv-on]"), sh = P.querySelector("[data-iv-ship]"), ro = P.querySelector("[data-iv-ro]");
@@ -12972,7 +13035,10 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     if (ro) ro.addEventListener("change", function() {
       V.setReadout(ro.checked);
     });
-    var sq = P.querySelector("[data-iv-sq]"), sn = P.querySelector("[data-iv-sqn]");
+    var sq = P.querySelector("[data-iv-sq]"), sn = P.querySelector("[data-iv-sqn]"), se = P.querySelector("[data-iv-empty]");
+    if (se) se.onclick = function() {
+      V.squad.findEmpty();
+    };
     if (sq) {
       V.squad.changed = function() {
         if (sq.isConnected) sq.checked = V.squad.on;

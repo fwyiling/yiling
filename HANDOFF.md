@@ -5,7 +5,7 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.8.2 (the app: 1.7.2, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.8.3 (the app: 1.7.3, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
@@ -78,6 +78,11 @@ Starblast's Christmas release rebuilt the game: three.js r187 now ships inline i
 
 ### 2.6.5 (app 1.5.5): the 2026-12-23 release
 - Names scrambled again; 26 client names mapped with `tools/remap-names.js` (scene `CS0n4r` -> `CxMl8z`, world `h5bGDM` -> `NE6VqU`, player ship `Y5OEvW` -> `kGRXJ5`), `index.js` updated. Nothing else needed.
+
+### 2.8.3 (app 1.7.3): a late start, and the squad says why
+- **"reading the game" forever** (Tampermonkey, seen on Chrome): the script had started after the game object was made, so `catchGame` missed it. It is now also taken from the first call of any method of `window.Settings` (its instance holds the game), then the methods are put back. Tests: `CL_LATE=<ms>` with any script that uses `mock.js` starts the client that long after load, in every frame.
+- `readGameNames` no longer takes this client's own source for the game's, nor a game script that is still arriving.
+- **Squad:** the second recording showed a lobby with 2 players: the wingmen stay out of those by design, but said nothing. Now a toast and the panel say it, and \\ > Combat > Find an empty lobby (`SQ.findEmpty`) opens the newest open Invasion lobby with nobody in it. All wingmen are called "yiling" (user's ask).
 
 ### 2.8.2 (app 1.7.2): the pilot, from the first real recording
 Recording: 2 matches, Fly to Mercury, waves 1-2, four deaths, all to the purple Chicken (level 4) while mining or fetching gems beside it.
