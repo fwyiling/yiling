@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio
 // @namespace    syndicate
-// @version      2.6.4
+// @version      2.6.5
 // @description  Starblast for recording: the game exactly as it looks, with less work for the GPU. Optional (in the \ panel): FOV zoom and extended view, full map radar with names, leaderboard ship icons, ESP, ship colour highlights, no stars, fast respawn, team lock bypass, Aim Assist, join a custom game by its link, Leave Game in the menu.
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -742,7 +742,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
   FXV.lightfx = LS("effets") === "0";
-  window.__studio = { version: "2.6.4", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.6.5", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -4150,7 +4150,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               var hl = teamColor(this), T = window.THREE;
               if (hl != null && T && T.MeshPhongMaterial) { this.material = new T.MeshPhongMaterial({ color: hl, emissive: darken(hl), specular: 0x111111, shininess: 10 }); return; }
               var r = n !== "buildFullColorMaterial" && featOn("highcontrast") ? full.apply(this, arguments) : orig.apply(this, arguments);
-              var m = this.material, H = window.yU9wJV;
+              var m = this.material, H = window.xx44tO;
               if (featOn("saturate") && m && m.emissive && m.emissive.setHex && typeof this.hue === "number" && H && typeof H.hsvToRgbHex === "function") m.emissive.setHex(H.hsvToRgbHex(this.hue, 1, 1));
               return r;
             } finally { this.__stMat = 0; }
@@ -4165,7 +4165,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       function norm(s) { return String(s || "").replace(/(…|\.\.\.)\s*$/, "").replace(/\s+/g, " ").trim().toLowerCase(); }
       function shipIcon(code) {
         if (!iconOwner) {
-          if (window.fFH5iu && typeof window.fFH5iu.getShipIcon === "function") iconOwner = window.fFH5iu;
+          if (window.vlR94i && typeof window.vlR94i.getShipIcon === "function") iconOwner = window.vlR94i;
           else if (Date.now() - iconAt > 3000) {
             iconAt = Date.now();
             for (var k in window) {
@@ -4393,13 +4393,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
       // the ships the game is drawing this frame, by id
       function drawnShips() {
-        var g = getGS(), sc = g && g.CS0n4r, w = sc && sc.h5bGDM, out = {}, list = w && Array.isArray(w.ships) ? w.ships : [];
+        var g = getGS(), sc = g && g.CxMl8z, w = sc && sc.NE6VqU, out = {}, list = w && Array.isArray(w.ships) ? w.ships : [];
         for (var i = 0; i < list.length; i++) {
           var e = list[i], c = e && ctlOf(e), m = e && e.model;
           if (!c || !m || !m.position || c.status.alive === false || m.visible === false) continue;
           out[c.status.id] = { x: m.position.x, y: m.position.y, m: m };
         }
-        return { list: out, me: sc && sc.ship && sc.ship.VyrfL6 && sc.ship.VyrfL6.position };
+        return { list: out, me: sc && sc.ship && sc.ship.PPW023 && sc.ship.PPW023.position };
       }
       // Far ships: the radar gives each one's spot about once a second, in
       // coarse steps. Each is flown on between samples along the trend of
@@ -4686,7 +4686,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         P.createMainMenu = function() {
           var r = create.apply(this, arguments);
           try {
-            var G = this.OfZq5G, MB = window.MenuButton;
+            var G = this.VDcdU0, MB = window.MenuButton;
             if (MB && G && !G.is_mobile_app && Array.isArray(this.buttons) && !this.buttons.some(function(b) { return b && (b.id === "quit_to_menu" || b.id === "quit"); })) {
               this.leave = new MB(G, this, "LEAVE GAME", "quit_to_menu");
               this.addButton(this.leave);
@@ -4789,7 +4789,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           try { r = draw.apply(this, arguments); }
           finally { if (c) try { delete c.fillRect; delete c.fillText; } catch (e) {} }
           try {
-            var m = this.EF1gFm;
+            var m = this.R6hqEk;
             // the game sets the tag's size as it draws it: kept as the base
             if (m) this.__sbBase = [m.scale.x, m.scale.y];
             if (c && m && info.l != null) {
@@ -4812,7 +4812,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         };
         P[k.upd] = function(g, name, st, ins) {
           try {
-            var mine = st && (st.id === window.__synMyShipId || g && g.CS0n4r && g.CS0n4r.Y5OEvW && g.CS0n4r.Y5OEvW.status === st), md = g && g.mode, info = null;
+            var mine = st && (st.id === window.__synMyShipId || g && g.CxMl8z && g.CxMl8z.kGRXJ5 && g.CxMl8z.kGRXJ5.status === st), md = g && g.mode, info = null;
             if (featOn("tagextra") && st && ins && !mine && !(md && md.anonymous_ships)) {
               var energy = ins.generator_capacity > 0 && typeof st.generator === "number" ? Math.min(100, Math.round(100 * st.generator / ins.generator_capacity)) : null;
               // lives left, as the game counts its own (lives - 1); none where
@@ -4836,7 +4836,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           } catch (e) {}
           var r = upd.apply(this, arguments);
           try {
-            var m = this.EF1gFm;
+            var m = this.R6hqEk;
             if (m && this.__sbBase) {
               var mul = featOn("tagzoomscale") ? Math.max(1, window.__aegisFovFactor || 1) : 1;
               if (m.scale.x !== this.__sbBase[0] * mul || m.scale.y !== this.__sbBase[1] * mul) m.scale.set(this.__sbBase[0] * mul, this.__sbBase[1] * mul, 1);
@@ -4879,7 +4879,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       var el = null, base = null;
       setInterval(function() {
         try {
-          var g = getGS(), md = g && g.mode, info = md && md.game_info, w = g && g.CS0n4r && g.CS0n4r.h5bGDM;
+          var g = getGS(), md = g && g.mode, info = md && md.game_info, w = g && g.CxMl8z && g.CxMl8z.NE6VqU;
           if (!featOn("survtimer") || !inGame() || !md || md.id !== "survival" || !info) { if (el) el.style.display = "none"; base = null; return; }
           if (!base || base.info !== info) {
             if (typeof info.servertime !== "number") return;
@@ -5038,10 +5038,10 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         if (now - SPEC.at > 300) {
           SPEC.at = now; SPEC.map = {};
           try {
-            var g = getGS(), sc = g && g.CS0n4r, w = sc && sc.h5bGDM;
+            var g = getGS(), sc = g && g.CxMl8z, w = sc && sc.NE6VqU;
             var add = function(c) { if (c && c.status && c.status.id != null) { var sp = duSpec(c, g); if (sp) SPEC.map[c.status.id] = sp; } };
             if (w && Array.isArray(w.ships)) for (var i = 0; i < w.ships.length; i++) add(duCtl(w.ships[i]));
-            add(g && g.Y5OEvW); add(sc && sc.Y5OEvW);
+            add(g && g.kGRXJ5); add(sc && sc.kGRXJ5);
           } catch (e) {}
         }
         return id != null ? SPEC.map[id] || null : null;
@@ -7321,14 +7321,14 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       window.__synCombatBindsExtra = [ { id: "duelpilot", label: "Duel Pilot on/off (Speedster duels)" } ];
       // ---- the game's ship types: each variant's real numbers ----
       function duWorld() {
-        var g = getGS(), sc = g && g.CS0n4r, w = sc && sc.h5bGDM, me = sc && (sc.Y5OEvW || sc.ship);
+        var g = getGS(), sc = g && g.CxMl8z, w = sc && sc.NE6VqU, me = sc && (sc.kGRXJ5 || sc.ship);
         if (!w || !me || !Array.isArray(w.ships)) return null;
-        return { g: g, sc: sc, w: w, me: me, tick: typeof w.nlPhe3 === "number" ? w.nlPhe3 : null };
+        return { g: g, sc: sc, w: w, me: me, tick: typeof w.H5BMtP === "number" ? w.H5BMtP : null };
       }
       var duCtlOf = new WeakMap();
       function duCtl(e) {
         if (!e) return null;
-        if (e.FT0YOk && e.FT0YOk.status) return e.FT0YOk;
+        if (e.FqZne5 && e.FqZne5.status) return e.FqZne5;
         var c = duCtlOf.get(e);
         if (c === undefined) { c = Object.values(e).find(function(o) { return o && o.status && typeof o.status.x === "number" && o.status.id != null; }) || null; duCtlOf.set(e, c); }
         return c;
@@ -7347,7 +7347,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         var sh = t.specs && t.specs.ship || {}, mo = g && g.mode && g.mode.options || {}, L = null;
         (ins.lasers || []).forEach(function(l) { if (l && l.type && (!L || l.damage * (l.type.number || 1) > L.damage * (L.type.number || 1))) L = l; });
         if (!L) return null;
-        return { name: String(t.name || "#" + t.code), code: t.code, mass: +sh.mass || 100, top: ins.speed * (+mo.speed_mod || 1), inr: ins.FiF4vN, turn: ins.oxxZ17, fric: +mo.friction_ratio || 1,
+        return { name: String(t.name || "#" + t.code), code: t.code, mass: +sh.mass || 100, top: ins.speed * (+mo.speed_mod || 1), inr: ins.fhML7Z, turn: ins.B6NDOw, fric: +mo.friction_ratio || 1,
           genMax: ins.generator_capacity, regen: ins.generator_reload, shieldMax: ins.shield_capacity, cost: L.damage * (L.type.number || 1), mainDmg: L.damage, S: L.speed, rate: +L.type.rate || 1,
           rad: +t.radius || RAD[t.code] || 3, gunFwd: Math.max(0, -parseFloat(L.type.y) || 0) };
       }
@@ -7474,13 +7474,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
       // the gems on the field (the game's own), where they will be when our word lands
       function duGems(W, H) {
-        var cm = W.sc && W.sc.SKP6sw, list = cm && cm.SKP6sw, out = [], tick = W.tick;
+        var cm = W.sc && W.sc.l3RrZ5, list = cm && cm.l3RrZ5, out = [], tick = W.tick;
         if (!Array.isArray(list)) return out;
         list.forEach(function(c) {
           if (!c || typeof c.x !== "number" || c.eater || c.eat_time > 0) return;
           var k = 1, age = 9;
-          if (tick != null && typeof c.b0jdzC === "number") { age = (tick - c.b0jdzC) / 60 + H; k = age > 0 ? 1 - Math.exp(-age) : 0; }
-          out.push({ x: c.x + (c.B5fyYj || 0) * k, y: c.y + (c.mHrv9A || 0) * k, v: +c.points || 1, age: age });
+          if (tick != null && typeof c.DwG87g === "number") { age = (tick - c.DwG87g) / 60 + H; k = age > 0 ? 1 - Math.exp(-age) : 0; }
+          out.push({ x: c.x + (c.ttS5eC || 0) * k, y: c.y + (c.ntiAv0 || 0) * k, v: +c.points || 1, age: age });
         });
         return out;
       }
@@ -8152,7 +8152,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         try {
           var scr = g.display && g.display.screen;
           if (!scr) return null;
-          var hud = scr.UKBw9f && typeof scr.UKBw9f.showWeaponStore === "function" ? scr.UKBw9f : null;
+          var hud = scr.aa7yfY && typeof scr.aa7yfY.showWeaponStore === "function" ? scr.aa7yfY : null;
           if (!hud) for (var k in scr) {
             try {
               var v = scr[k];
@@ -8162,7 +8162,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               }
             } catch (e) {}
           }
-          return hud && hud.pX3PUR && hud.pX3PUR.background;
+          return hud && hud.MC9kLI && hud.MC9kLI.background;
         } catch (e) {
           return null;
         }
@@ -8199,7 +8199,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         if (!code) return null;
         if (iconUrls[code] !== undefined) return iconUrls[code];
         var url = null;
-        try { var cv = window.fFH5iu && window.fFH5iu.getShipIcon && window.fFH5iu.getShipIcon(code); url = cv && cv.toDataURL ? cv.toDataURL() : null; } catch (e) {}
+        try { var cv = window.vlR94i && window.vlR94i.getShipIcon && window.vlR94i.getShipIcon(code); url = cv && cv.toDataURL ? cv.toDataURL() : null; } catch (e) {}
         if (url) iconUrls[code] = url;
         return url;
       }
@@ -8215,7 +8215,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         try {
           var scr = g.display && g.display.screen;
           if (!scr) return null;
-          var hud = scr.UKBw9f && typeof scr.UKBw9f.showWeaponStore === "function" ? scr.UKBw9f : null;
+          var hud = scr.aa7yfY && typeof scr.aa7yfY.showWeaponStore === "function" ? scr.aa7yfY : null;
           if (!hud) for (var k in scr) {
             try {
               var v = scr[k];
@@ -8225,7 +8225,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               }
             } catch (e) {}
           }
-          return hud && hud.pX3PUR;
+          return hud && hud.MC9kLI;
         } catch (e) {
           return null;
         }
@@ -8250,17 +8250,17 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       // travels, gliding smoothly to each new radar position the way the
       // game's dots do, its name above it.
       function hookDots(panel) {
-        var R = panel && (panel.i6MP6i || null);
-        if (!R) for (var k in panel) { var v = panel[k]; if (v && v.Kt6AHV && v.type && typeof v.MuR7UO === "function") { R = v; break; } }
+        var R = panel && (panel.pbO3DF || null);
+        if (!R) for (var k in panel) { var v = panel[k]; if (v && v.os7aPG && v.type && typeof v.WJ22c3 === "function") { R = v; break; } }
         if (!R || R.__synDots) return;
-        var orig = R.MuR7UO;
-        R.MuR7UO = function() {
+        var orig = R.WJ22c3;
+        R.WJ22c3 = function() {
           var out = orig.apply(this, arguments);
           try {
-            if (featOn("radarzoom") && featOn("radarnames") && featOn("radaricons") && this.type && this.Kt6AHV) {
+            if (featOn("radarzoom") && featOn("radarnames") && featOn("radaricons") && this.type && this.os7aPG) {
               var n = this.max_pindex || this.size;
-              for (var g = 1; g < n; g++) { var ty = this.type[g]; if (ty >= 1 && ty <= 3) this.Kt6AHV[g] = 0; }
-              var at = this.geometry && this.geometry.getAttribute("Kt6AHV"); if (at) at.needsUpdate = true;
+              for (var g = 1; g < n; g++) { var ty = this.type[g]; if (ty >= 1 && ty <= 3) this.os7aPG[g] = 0; }
+              var at = this.geometry && this.geometry.getAttribute("os7aPG"); if (at) at.needsUpdate = true;
             }
           } catch (e) {}
           return out;
@@ -8281,9 +8281,9 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       // not as expected; the names then follow our own copy of the positions.
       var TIER_COL = [ "", "#c9d1d9", "#7ee787", "#56d4f5", "#7aa2ff", "#c08bff", "#ffa94d", "#ff5d73" ];
       function dotContacts(g, panel, zoom) {
-        var P = panel && panel.i6MP6i, U = P && P.material && P.material.uniforms, me = U && U.mypos && U.mypos.value, tu = U && U.Tobw46;
+        var P = panel && panel.pbO3DF, U = P && P.material && P.material.uniforms, me = U && U.mypos && U.mypos.value, tu = U && U.T9v3b2;
         if (!P || !P.posmap || !(P.iteration >= 0) || !me || !tu || !(isFinite(me.x) && isFinite(me.y) && isFinite(tu.value))) return null;
-        var V = P.vertices, O = P.oldpos, T = P.type, TM = P.time, Z = P.Kt6AHV;
+        var V = P.vertices, O = P.oldpos, T = P.type, TM = P.time, Z = P.os7aPG;
         if (!V || !O || !T || !TM || !Z) return null;
         var n = Math.min(512, T.length, TM.length, Z.length, V.length / 3, O.length / 2), byPos = {}, i, k;
         for (i = 1; i < n; i++) {
@@ -8294,7 +8294,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         }
         var it = P.iteration - (g.mode && typeof g.mode.updateRadar === "function" ? 0 : 1), cnt = {}, id, r;
         for (id = 0; id < 256; id++) { r = P.posmap[id]; if (r && r.iteration === it) { k = r.x + "," + r.y; cnt[k] = (cnt[k] || 0) + 1; } }
-        var out = [], sc = U.eq02IH && U.eq02IH.value || 1;
+        var out = [], sc = U.RoN11m && U.RoN11m.value || 1;
         function wrap(v) { return ((v + 1) % 2 + 2) % 2 - 1; }
         for (id = 0; id < 256; id++) {
           r = P.posmap[id];
@@ -8356,15 +8356,15 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             var g = getGS();
             if (!g || !g.mode) return;
             var panel = findRadarPanel(g);
-            if (!panel || !(panel.rV2IWL > 0) || !(panel.eC5jdH > 0)) return;
+            if (!panel || !(panel.h9Pp3u > 0) || !(panel.c5wcOc > 0)) return;
             hookDots(panel);
             var xf = getCanvasXform(g);
             if (!xf) {
               if (!_diagLogged) { _diagLogged = true; console.log("[Syndicate] Full Map Radar names: canvas transform unavailable — canvas found:" + !!document.querySelector("#canvaswrapper canvas") + " display.width:" + (g.display && g.display.width)); }
               return;
             }
-            var S = Math.min(panel.rV2IWL, panel.eC5jdH);
-            C.g = g; C.panel = panel; C.xf = xf; C.S = S; C.cx = panel.px + panel.rV2IWL - S / 2; C.cy = panel.Yd3pF1 + panel.eC5jdH - S / 2 - .15 * S;
+            var S = Math.min(panel.h9Pp3u, panel.c5wcOc);
+            C.g = g; C.panel = panel; C.xf = xf; C.S = S; C.cx = panel.px + panel.h9Pp3u - S / 2; C.cy = panel.OKHts8 + panel.c5wcOc - S / 2 - .15 * S;
             C.eff = window.__AEGIS_RADAR_UNIFORM__ && window.__AEGIS_RADAR_UNIFORM__.value || 1;
             C.mapHalf = _aegisMapHalf > 0 ? _aegisMapHalf : 400;
             var wm = window.__synWelcome && window.__synWelcome.data && window.__synWelcome.data.mode;
