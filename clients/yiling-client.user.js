@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Yiling Client
 // @namespace    yiling
-// @version      2.8.3
+// @version      2.8.4
 // @description  Starblast.io client: smoother frames, FOV zoom and wide view, full map radar with names, big radar, ESP, Aim Assist, Dodge Assist, Duel Pilot, combat hotkeys, auto upgrade, allies & enemies marks, low-poly gems and asteroids. \ opens the settings (with a guide).
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -1519,7 +1519,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1";
   }
   FXV.lightfx = LS("effets") === "0";
-  window.__studio = { version: "2.8.3", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.8.4", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
   var OL = new WeakMap(), OLS = [];
   CORE.whenClass(function(p) {
     return typeof p.getInstance === "function" && /new THREE\.Mesh\(this\.[\w$]+,/.test(String(p.getInstance));
@@ -11199,6 +11199,18 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       IV.pressed = {};
       window.__synInv = IV;
       IV.core = InvCore;
+      function ivMenu() {
+        var g = getGS(), h = null;
+        if (!g || document.readyState === "loading") return null;
+        for (var k in g) {
+          var v = g[k];
+          if (v && Array.isArray(v.game_modes) && v.game_modes.length && typeof v.startGame === "function") {
+            h = v;
+            break;
+          }
+        }
+        return h && g.display && typeof g.display.kill === "function" && g[GN.scene] ? h : null;
+      }
       function ivSave() {
         try {
           localStorage.setItem(IV_KEY, JSON.stringify({ readout: IV.readout, warned: IV.warned, ship: IV.ship }));
@@ -11730,16 +11742,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             say("refused", "the game didn't load");
             return;
           }
-          var g = getGS(), h = null;
-          if (!g || document.readyState === "loading") return;
-          for (var k in g) {
-            var v = g[k];
-            if (v && Array.isArray(v.game_modes) && v.game_modes.length && typeof v.startGame === "function") {
-              h = v;
-              break;
-            }
-          }
-          if (!h || !g.display || typeof g.display.kill !== "function" || !g[GN.scene]) return;
+          var h = ivMenu();
+          if (!h) return;
           if (!readyAt) {
             readyAt = Date.now();
             return;
@@ -11823,31 +11827,109 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             }
           });
         }
-        SQ.findEmpty = function() {
-          fetch("https://starblast.io/simstatus.json", { cache: "no-store" }).then(function(q) {
-            return q.json();
-          }).then(function(L) {
-            var home = ((window.__synWelcome || {}).data || {}).region, c = [], busy = 0;
-            L.forEach(function(v) {
-              (v.systems || []).forEach(function(x) {
-                if (x.mode !== "invasion" || x.survival || x.unlisted || x.open === false) return;
-                if (x.players > 0) busy++;
-                else c.push({ id: x.id, k: (v.location === home ? 0 : 1e3) + (+x.time || 0) });
-              });
-            });
-            c.sort(function(a, b) {
-              return a.k - b.k;
-            });
-            if (!c.length) {
-              hkToast("No empty Invasion lobby is open right now" + (busy ? " (" + busy + " open with players in)" : "") + ". Try again in a minute", "Squad");
-              return;
-            }
-            location.href = location.origin + "/#" + c[0].id;
-            location.reload();
-          }, function() {
-            hkToast("The game's server list didn't answer. Try again", "Squad");
+        var SKEY = "STUDIO_squadgo", hunt = 0;
+        SQ.finding = false;
+        function stopFind(msg) {
+          clearTimeout(hunt);
+          SQ.finding = false;
+          if (msg) hkToast(msg, "Squad");
+          SQ.changed && SQ.changed();
+        }
+        function own2() {
+          var h = ivMenu(), n = -1;
+          if (!h) return false;
+          h.game_modes.forEach(function(m, i) {
+            if (m && m.id === "invasion") n = i;
           });
+          if (n < 0) {
+            stopFind("Invasion isn't on the game's menu");
+            return true;
+          }
+          stopFind();
+          h.selectedMode = n;
+          SQ.say(0, "starting a lobby of your own");
+          try {
+            h.startGame();
+          } catch (e) {
+            SQ.say(0, "start failed", String(e && e.message || e));
+          }
+          return true;
+        }
+        SQ.findEmpty = function() {
+          if (SQ.finding) return stopFind("Stopped waiting");
+          if (!SQ.on) SQ.set(true);
+          if (window.__synWelcome || location.hash.length > 1) {
+            try {
+              sessionStorage.setItem(SKEY, JSON.stringify({ at: Date.now(), pilot: !!IV.on }));
+            } catch (e) {
+            }
+            window.onbeforeunload = null;
+            location.href = location.origin + "/#";
+            location.reload();
+            return;
+          }
+          var until = Date.now() + 48e4, told = false;
+          SQ.finding = true;
+          SQ.changed && SQ.changed();
+          look2();
+          function look2() {
+            var here = null;
+            try {
+              here = localStorage.getItem("region") || localStorage.getItem("last_best_region");
+            } catch (e) {
+            }
+            fetch("https://starblast.io/simstatus.json", { cache: "no-store" }).then(function(q) {
+              return q.json();
+            }).then(function(L) {
+              if (!SQ.finding) return;
+              if (!L.some(function(v) {
+                return v.location === here;
+              })) here = null;
+              var open = L.some(function(v) {
+                return (!here || v.location === here) && (v.systems || []).some(function(x) {
+                  return x.mode === "invasion" && !x.survival && x.open !== false && x.players < 6 && x.time < 120;
+                });
+              });
+              if (open || !own2()) next(open);
+            }).catch(function() {
+              if (SQ.finding) next();
+            });
+          }
+          function next(open) {
+            if (Date.now() > until) return stopFind("There was always another lobby open: try again later");
+            if (open && !told) {
+              told = true;
+              hkToast("Someone else's lobby is open: yours starts when it closes (2 minutes at most, unless another opens)", "Squad");
+            }
+            clearTimeout(hunt);
+            hunt = setTimeout(function() {
+              if (SQ.finding) look2();
+            }, open ? 4e3 : 500);
+          }
         };
+        setTimeout(function() {
+          var go = null;
+          try {
+            if (sessionStorage.getItem("STUDIO_squadon") === "1") {
+              SQ.on = true;
+              SQ.changed && SQ.changed();
+            }
+            go = JSON.parse(sessionStorage.getItem(SKEY) || "null");
+            sessionStorage.removeItem(SKEY);
+          } catch (e) {
+          }
+          if (!go || Date.now() - go.at > 6e4) return;
+          SQ.on = true;
+          if (go.pilot && IV.warned) IV.on = true;
+          SQ.changed && SQ.changed();
+          IV.changed && IV.changed();
+          var t0 = Date.now(), iv = setInterval(function() {
+            if (Date.now() - t0 > 45e3 || window.__synWelcome) return clearInterval(iv);
+            if (!ivMenu()) return;
+            clearInterval(iv);
+            setTimeout(SQ.findEmpty, 700);
+          }, 250);
+        }, 0);
         function server() {
           var m = /^wss?:\/\/([\w.-]+?)(?:\.starblast\.io)?:(\d+)/.exec(String((window.__synWelcome || {}).url || ""));
           return m ? (/^\d+-\d+-\d+-\d+$/.test(m[1]) ? m[1].replace(/-/g, ".") : m[1]) + ":" + m[2] : null;
@@ -11884,6 +11966,10 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         SQ.set = function(on) {
           SQ.on = !!on;
           seen = 0;
+          try {
+            sessionStorage.setItem("STUDIO_squadon", on ? "1" : "0");
+          } catch (e) {
+          }
           if (!on) clear("");
           SQ.changed && SQ.changed();
           hkToast(on ? "On: 3 wingmen join once you're in an Invasion lobby of your own" : "Off: the wingmen have left", "Squad");
@@ -11923,7 +12009,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           if (alien && now - alien > 4e3) {
             if (!SQ.done || SQ.wings.length) {
               SQ.say(0, "another player is here", SQ.wings.length + " wings sent in before");
-              hkToast(SQ.wings.length ? "Another player is here: the wingmen left to make room" : "Another player is here, so the wingmen stay out. For the squad: \\ > Combat > Find an empty lobby", "Squad");
+              hkToast(SQ.wings.length ? "Another player is here: the wingmen left to make room" : "Another player is here, so the wingmen stay out. For the squad: \\ > Combat > Start my own lobby", "Squad");
               clear();
             }
             SQ.done = true;
@@ -11961,7 +12047,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             SQ.say(0, "too late", "wave " + IV.wave + ", list " + SQ.listed);
             if (!SQ.wings.length) hkToast("This lobby has closed. Turn Squad on first, then join a new one", "Squad");
           }
-          if (!SQ.done && !alien && now - SQ.at > 1200 && (SQ.listed === "open" || SQ.listed === "no" && now - SQ.at > 5e3 && server()) && SQ.wings.length < 3) {
+          if (!SQ.done && !alien && now - SQ.at > 1200 && (SQ.listed === "open" || SQ.listed === "no" && now - SQ.at > 12e3 && server()) && SQ.wings.length < 3) {
             if (!box) {
               sqStyle();
               box = document.createElement("div");
@@ -13017,7 +13103,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     });
     return row("Invasion Pilot (plays Invasion for you, solo; unranked)", "data-iv-on", V.on) + '<div class="option">Invasion ship to work up to<select data-iv-ship style="' + SEL_CSS + '">' + ships.map(function(x) {
       return '<option value="' + x.code + '"' + (x.code === V.ship ? " selected" : "") + ">" + hkEsc(x.name) + " (T" + x.tier + ")</option>";
-    }).join("") + "</select></div>" + (V.squad && V.squad.set ? row("Squad: 3 wingmen in your lobby, flown by the pilot (works with you flying too)", "data-iv-sq", V.squad.on) + '<div class="option" style="display:block;font-size:12px;opacity:.85" data-iv-sqn></div><div class="option">Lobby with nobody in it, for the squad<button type="button" data-iv-empty>Find an empty lobby</button></div>' : "") + row("Invasion Pilot readout on screen", "data-iv-ro", V.readout) + '<div class="option">Invasion recording (your last 3 matches, for tuning the pilot; no names or chat)<button data-iv-rec style="' + SEL_CSS + '">Save file</button></div>';
+    }).join("") + "</select></div>" + (V.squad && V.squad.set ? row("Squad: 3 wingmen in your lobby, flown by the pilot (works with you flying too)", "data-iv-sq", V.squad.on) + '<div class="option" style="display:block;font-size:12px;opacity:.85" data-iv-sqn></div><div class="option">Invasion in a lobby of your own, for the squad<button type="button" data-iv-empty>Start my own lobby</button></div>' : "") + row("Invasion Pilot readout on screen", "data-iv-ro", V.readout) + '<div class="option">Invasion recording (your last 3 matches, for tuning the pilot; no names or chat)<button data-iv-rec style="' + SEL_CSS + '">Save file</button></div>';
   }
   function ivBind(P) {
     var V = window.__synInv, on = P.querySelector("[data-iv-on]"), sh = P.querySelector("[data-iv-ship]"), ro = P.querySelector("[data-iv-ro]");
@@ -13041,8 +13127,12 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     };
     if (sq) {
       V.squad.changed = function() {
-        if (sq.isConnected) sq.checked = V.squad.on;
+        if (sq.isConnected) {
+          sq.checked = V.squad.on;
+          if (se) se.textContent = V.squad.finding ? "Waiting... (stop)" : "Start my own lobby";
+        }
       };
+      V.squad.changed();
       sq.addEventListener("change", function() {
         V.squad.set(sq.checked);
       });
