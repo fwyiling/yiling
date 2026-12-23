@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio
 // @namespace    syndicate
-// @version      2.7.0
+// @version      2.7.1
 // @description  Starblast for recording: the game exactly as it looks, with less work for the GPU. Optional (in the \ panel): FOV zoom and extended view, full map radar with names, leaderboard ship icons, ESP, ship colour highlights, no stars, fast respawn, team lock bypass, Aim Assist, join a custom game by its link, Leave Game in the menu.
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -742,7 +742,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
   FXV.lightfx = LS("effets") === "0";
-  window.__studio = { version: "2.7.0", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.7.1", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -1228,6 +1228,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     } catch (e) {}
   }
   function onBinary(b) {
+    if (window.__synInvRec) { try { window.__synInvRec(b); } catch (e) {} }
     if (b[0] === 0) _synShipStatus(b);
     else if (b[0] === 100 || b[0] === 101 || b[0] === 103) _synCombat(b);
     else if (b[0] === 206 && window.__synInvWave) window.__synInvWave(b);
@@ -1316,11 +1317,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         if (typeof d === "number" || typeof d === "string" && /^\d+$/.test(d)) {
           var ad = d;
           if (ctlOn() && window.__synAimRewrite) { try { ad = window.__synAimRewrite(d, ws); } catch (e) { ad = d; } }
+          if (window.__synInvSent) { try { window.__synInvSent(String(ad)); } catch (e) {} }
           return _synCtlSend(ws, ad);
         }
         // (the Invasion Pilot's runs are joined without the ECP key: never ranked)
         var a0 = d;
         if (typeof d === "string" && window.__synInvJoin) { try { d = window.__synInvJoin(d); } catch (e) { d = a0; } }
+        if (typeof d === "string" && window.__synInvSent) { try { window.__synInvSent(d); } catch (e) {} }
         // (your name as typed, Lowercase names)
         if (typeof d === "string" && window.__studioNameCase) { try { var nd = window.__studioNameCase(d); if (nd !== d) return Object.getPrototypeOf(ws).send.call(ws, nd); } catch (e) {} }
         return Object.getPrototypeOf(ws).send.call(ws, d);
@@ -7964,7 +7967,65 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         // are when it breaks off, back / esc the shield it returns at; keep = share of
         // each alien's distance; thr / bolt = how much aliens near and shots
         // count; nose = keeping the gun on it; cone = share of its size fired at
-        var TU = { ttd: 5.05, burst: 1.6, give: 0.0844, back: 0.677, keep: 1.47, thr: 0.0682, bolt: 6.06, nose: 0.055, cone: 0.857, mine: 27.7, rocks: 43.8, early: 0, full: 0.782, kite: 0.518, gem: 1.32, pull: 0.00956, thrA: 0.174, rng: 29.7, bw: 0.248, esc: 0.311, sure: 20, ram: 2.5, ramKeep: 1.47, ramNose: 2.5, stall: 4, fight: 20 };
+        var TU = { ttd: 5.05, burst: 1.6, give: 0.0844, back: 0.677, keep: 1.47, thr: 0.0682, bolt: 6.06, nose: 0.055, cone: 0.857, mine: 27.7, rocks: 43.8, early: 0, full: 0.782, kite: 0.518, gem: 1.32, pull: 0.00956, thrA: 0.174, rng: 29.7, bw: 0.248, esc: 0.311, sure: 20, ram: 2.5, ramKeep: 1.47, ramNose: 2.5, stall: 4, fight: 20, sweep: .04, sweepD: 45, worth: .8, cells: .45, first: 1, big: 5, grab: .06, grabD: 80, grabK: .25, grabL: 1.2, crowd: .6, lay: .8 };
+        // The secondaries, from the game's own table (WEAPON_TYPES): damage,
+        // blast radius, speed, ticks until armed. Pods work by themselves.
+        var WP = {
+          10: { n: "Rockets", dmg: 50, area: 20, v: 250, arm: 0 }, 11: { n: "Missiles", dmg: 150, area: 30, v: 160, arm: 60 }, 12: { n: "Torpedo", dmg: 500, area: 35, v: 140, arm: 120 },
+          20: { n: "Space Mines", dmg: 50, area: 15, arm: 120, mine: 1 }, 21: { n: "Heavy Mines", dmg: 200, area: 30, arm: 240, mine: 1 },
+          90: { n: "Power Cells", cell: 1 }, 91: { n: "Shield Cells", cell: 1 }
+        };
+        // Which secondary to use now, if any (its slot in the bar). A rocket is
+        // for something with most of its damage left to take, with the nose on
+        // it, no rock between and itself out of the blast; what's already on
+        // its way counts as done. Mines go down in front of what follows it.
+        // Cells go in when nearly a whole one fits. With the bar full it's less
+        // choosy (a full bar picks nothing up); certain to die, it uses all.
+        function arm(B, I, o) {
+          var me = I.me, W = I.weapons || [], half = I.half, best = null, bs = 0, i;
+          B.sent = (B.sent || []).filter(function(x) { return x.t > I.now; });
+          function left(a) { var h = a.hp; B.sent.forEach(function(x) { if (x.id === a.id) h -= x.d; }); return Math.max(0, h); }
+          var ws = W.map(function(w, n) { return { i: n, c: w.code, ok: w.ready && w.ammo > 0, w: WP[w.code] }; }).filter(function(w) { return w.ok && w.w; });
+          if (!ws.length) return null;
+          var crowded = W.length >= me.tier, worth = o.doomed ? 0 : TU.worth * (crowded ? TU.crowd : 1), miss = me.shieldMax - me.shield, low = me.genMax - me.gen;
+          for (i = 0; i < ws.length; i++) {
+            if (ws[i].c === 91 && (o.doomed && miss > 20 || miss >= Math.min(95, me.shieldMax * .6) && (B.away || o.near && o.hp < TU.cells))) return ws[i];
+            if (ws[i].c === 90 && o.fighting && me.gen < me.genMax * .25 && low >= Math.min(95, me.genMax * .7)) return ws[i];
+          }
+          ws.forEach(function(w) {
+            var K = w.w, v = K.v * .004;
+            if (K.cell) return;
+            if (K.mine) {
+              // (dropped where it is: for what's behind and will come through
+              // after the mine has armed)
+              var sp = hy(me.vx, me.vy), sum = 0;
+              if (sp < me.top * .5 || B.mineAt && hy(wr(B.mineAt.x - me.x, half), wr(B.mineAt.y - me.y, half)) < K.area * .6) return;
+              I.aliens.forEach(function(a) {
+                var x = wr(a.x - me.x, half), y = wr(a.y - me.y, half), cl = -(a.vx * x + a.vy * y) / Math.max(1, a.d);
+                if (a.d > 75 || (x * me.vx + y * me.vy) / (Math.max(1, a.d) * sp) > (crowded ? .3 : -.6) || cl < .1 || a.d / cl < K.arm * (crowded ? TU.lay : .8)) return;
+                sum += Math.min(K.dmg, left(a));
+              });
+              if (sum > 0 && sum >= K.dmg * worth && sum > bs) { bs = sum; best = { i: w.i, c: w.c, w: K, at: { x: me.x, y: me.y } }; }
+              return;
+            }
+            I.aliens.forEach(function(a) {
+              var x = wr(a.x - me.x, half), y = wr(a.y - me.y, half), t = a.d / v;
+              if (a.d > 72 || !o.doomed && (a.d < K.area * .7 + me.rad || t < K.arm * .9)) return;
+              x += a.vx * t * .8; y += a.vy * t * .8;
+              var d = hy(x, y), at = Math.atan2(y, x);
+              if (Math.abs(sd(me.r, at)) > Math.atan2(a.rad * .8 + 1, d)) return;
+              for (var n = 0; n < I.rocks.length; n++) {
+                var rx = wr(I.rocks[n].x - me.x, half), ry = wr(I.rocks[n].y - me.y, half), al = rx * Math.cos(me.r) + ry * Math.sin(me.r);
+                if (al > 0 && al < d && Math.abs(ry * Math.cos(me.r) - rx * Math.sin(me.r)) < I.rocks[n].rad + 1) return;
+              }
+              var sum = Math.min(K.dmg, left(a));
+              I.aliens.forEach(function(b) { if (b !== a && hy(wr(b.x - a.x, half), wr(b.y - a.y, half)) < K.area * .6) sum += Math.min(K.dmg * .5, left(b)); });
+              if (sum > 0 && sum >= K.dmg * worth && sum > bs) { bs = sum; best = { i: w.i, c: w.c, w: K, id: a.id, t: I.now + t * 17 + 300 }; }
+            });
+          });
+          if (best) { if (best.at) B.mineAt = best.at; else B.sent.push({ id: best.id, d: best.w.dmg, t: best.t }); }
+          return best;
+        }
         function create() { return { state: "START", target: null, away: false, aim: null, up: false, n: 0, why: "" }; }
         // How much an alien can hurt from where it is (its damage a second,
         // against what we have left), and the energy it takes to kill it.
@@ -8023,22 +8084,24 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             if (a.d > 110) continue;
             if (sc < best) { best = sc; tgt = a; }
           }
-          var hard = tgt && tgt.big && me.tier < 5, rock = null, rb = 1e9;
+          var hard = tgt && tgt.big && me.tier < TU.big, rock = null, rb = 1e9;
           for (i = 0; i < I.rocks.length; i++) {
             var rk = I.rocks[i]; rk.d = hy(wr(rk.x - me.x, half), wr(rk.y - me.y, half));
             var rs = rk.d + rk.rad * 1.2 - (-1 - rk.id === B.target ? 10 : 0);
             if (rk.d < 90 && rs < rb) { rb = rs; rock = rk; }
           }
-          var goal = null, keep = 0, state;
+          var goal = null, keep = 0, state, mining = false, sweep = null;
           if (B.away) state = "RECOVER";
-          else if (tgt && !(rock && (hard || rb < tgt.d + (me.tier < 4 && me.gems < me.gemCap ? TU.rocks : 0) - TU.mine))) { state = "FIGHT"; keep = tgt.keep * (tgt.K.ram ? TU.ramKeep : TU.keep); }
-          else if (rock) { state = "MINE"; tgt = rock; keep = 16 + rock.rad; }
+          else if (tgt && !(rock && (hard || me.tier < TU.first && rb < tgt.d + (me.tier < 4 && me.gems < me.gemCap ? TU.rocks : 0) - TU.mine))) { state = "FIGHT"; keep = tgt.keep * (tgt.K.ram ? TU.ramKeep : TU.keep); }
+          // (a wave's aliens come before the rocks: with none in sight it goes
+          // to them, unless what's here is too big for this ship)
+          else if (rock && !(I.left > 0 && !hard && me.tier >= TU.first && I.far.some(function(f) { return !f.rock; }))) { state = "MINE"; tgt = rock; keep = 16 + rock.rad; }
           else {
             tgt = null; state = "WAIT";
             // (a small ship goes for the rocks first, a big one for the aliens)
             var fb = 1e9;
             for (i = 0; i < I.far.length; i++) {
-              var f = I.far[i], fd = hy(wr(f.x - me.x, half), wr(f.y - me.y, half)), fs = fd + ((f.rock ? me.tier >= 4 : me.tier < 4) ? 150 : 0);
+              var f = I.far[i], fd = hy(wr(f.x - me.x, half), wr(f.y - me.y, half)), fs = fd + ((f.rock ? me.tier >= TU.first : me.tier < TU.first) ? 1e4 : 0);
               if (fs < fb) { fb = fs; goal = f; }
             }
             if (goal) state = goal.rock ? "TO ROCKS" : "TO ALIENS";
@@ -8048,24 +8111,44 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           // gems, and before the last one it waits for its shield.
           if (I.left === 0 && !aliens.length && !B.away && I.wave > 0) {
             var last = I.rocksLeft <= 1;
-            if (last && hp < .9 && !(B.holdAt && I.now - B.holdAt > 40000)) { if (!B.holdAt) B.holdAt = I.now; state = "READY UP"; if (tgt === rock) tgt = null; mining = false; keep = 0; goal = null; }
+            if (last && hp < .9 && !(B.holdAt && I.now - B.holdAt > 40000)) { if (!B.holdAt) B.holdAt = I.now; state = "READY UP"; if (tgt === rock) tgt = null; keep = 0; goal = null; }
             else if (rock || goal) state = "CLEAR ROCKS";
           } else B.holdAt = 0;
           B.target = tgt ? (tgt === rock ? -1 - tgt.id : tgt.id) : null;
           // (falling back, the energy still refills: it shoots what it can from
           // there, the nearest alien, or a rock when none is close)
-          var mining = false;
           if (B.away) {
             var na = aliens.length ? aliens.reduce(function(p, q) { return q.d < p.d ? q : p; }) : null;
             tgt = na && na.d < reach(S) + 5 ? na : rock || na;
             if (tgt === rock) keep = rock ? 16 + rock.rad : 0;
           }
+          // A weapon drop is worth a detour, in a fight too, while there's a
+          // slot for it, it can be reached before it's gone, and what is about
+          // couldn't kill it on the way.
+          var slots = (I.weapons || []).length < me.tier, grab = null, gb = 1e9;
+          if (slots && (!near || life > burst * TU.grabL && ttd > 3)) I.picks.forEach(function(g) {
+            var d = hy(wr(g.x - me.x, half), wr(g.y - me.y, half)), sc = d - (B.grab && hy(wr(g.x - B.grab.x, half), wr(g.y - B.grab.y, half)) < 3 ? 10 : 0);
+            if (d < (B.away ? 30 : TU.grabD) && d / (me.top * 60) + .4 < 10 - (g.age || 0) && sc < gb) { gb = sc; grab = g; }
+          });
+          B.grab = grab ? { x: grab.x, y: grab.y } : null;
+          // Loose gems come before the next rock, and before going anywhere: one
+          // it can still reach in time, with no alien worth minding close by.
+          if (!grab && !B.away && state !== "FIGHT" && me.gems < me.gemCap) {
+            var sb = 1e9;
+            I.gems.forEach(function(g) {
+              var d = hy(wr(g.x - me.x, half), wr(g.y - me.y, half)), sc = d - g.v * .5 - (B.sweep && hy(wr(g.x - B.sweep.x, half), wr(g.y - B.sweep.y, half)) < 3 ? 8 : 0);
+              if (d < TU.sweepD && d / (me.top * 60) + .4 < 10 - (g.age || 0) && sc < sb) { sb = sc; sweep = g; }
+            });
+          }
+          B.sweep = sweep ? { x: sweep.x, y: sweep.y } : null;
+          if (grab) { goal = grab; if (state !== "FIGHT") { if (!B.away) { tgt = null; keep = 0; } state = "PICKUP"; } }
+          if (sweep) { state = "GEMS"; goal = sweep; tgt = null; keep = 0; }
           mining = !!rock && tgt === rock;
-                    var sol = tgt ? lead(me, tgt, S, k) : null, R = reach(S);
+          var sol = tgt ? lead(me, tgt, S, k) : null, R = reach(S);
           // ---- loose gems and pickups in sight ----
           var full = me.gems >= me.gemCap, gems = [];
           if (!full) I.gems.forEach(function(g) { var d = hy(wr(g.x - me.x, half), wr(g.y - me.y, half)); if (d < 60) gems.push({ x: g.x, y: g.y, v: Math.min(20, g.v), d: d }); });
-          I.picks.forEach(function(g) { var d = hy(wr(g.x - me.x, half), wr(g.y - me.y, half)); if (d < 70) gems.push({ x: g.x, y: g.y, v: 25, d: d }); });
+          I.picks.forEach(function(g) { var d = hy(wr(g.x - me.x, half), wr(g.y - me.y, half)); if (d < 70) gems.push({ x: g.x, y: g.y, v: slots ? 25 : 4, d: d }); });
           gems.sort(function(p, q) { return p.d - q.d; }); gems = gems.slice(0, 10);
           // ---- the choices ----
           var heads = [], N = 12;
@@ -8133,7 +8216,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               }
               if (tgt) {
                 var gx = tx0 + tgt.vx * j * STEP - q.x, gy = ty0 + tgt.vy * j * STEP - q.y, gd = hy(gx, gy);
-                var out = (gd - keep) / keep; if (!B.away || mining) cost += (B.away ? .5 : 1) * w * .05 * Math.min(4, out > 0 ? out * out * 1.6 + out * .4 : out * out * 1.4);
+                var out = (gd - keep) / keep; if (!B.away || mining) cost += (grab ? TU.grabK : B.away ? .5 : 1) * w * .05 * Math.min(4, out > 0 ? out * out * 1.6 + out * .4 : out * out * 1.4);
                 // the nose on the shot while there's energy for it
                 if (loaded && j <= 10 && gd < R + 6) { var ne = Math.abs(sd(q.r, Math.atan2(gy, gx) + off));   var nw = (1 + TU.full * me.gen / me.genMax) * (B.away ? TU.kite : 1) * (tgt.K && tgt.K.ram ? TU.ramNose : 1); if (ne < .12) cost -= TU.nose * nw; else if (ne < 1.5) cost -= TU.nose * .35 * (1.5 - ne) / 1.5 * nw; }
               }
@@ -8142,7 +8225,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             }
             // nearer the closest gems, or the place to go
             if (gems.length && (!tgt || mining || tgt.d > 26 || B.away)) for (i = 0; i < Math.min(3, gems.length); i++) if (!got[i]) cost += TU.pull * hy(wr(gems[i].x - me.x, half) - q.x, wr(gems[i].y - me.y, half) - q.y) / (i + 1) * (B.away ? .3 : 1);
-            if (goal) cost += .02 * hy(wr(goal.x - me.x, half) - q.x, wr(goal.y - me.y, half) - q.y);
+            if (goal) cost += (grab ? TU.grab : sweep ? TU.sweep : .02) * hy(wr(goal.x - me.x, half) - q.x, wr(goal.y - me.y, half) - q.y);
             if ((state === "WAIT" || state === "READY UP") && u) cost += .1;
             // (steady hands: no change of mind for nothing)
             if (B.aim != null) cost += .05 * Math.abs(sd(heads[h], B.aim)) / PI + (!!u !== B.up ? .03 : 0);
@@ -8154,7 +8237,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           if (sol && Math.abs(sd(aim, sol.a)) < .3) aim = sol.a;
           // it fires at whatever the nose is really on: the target, or any
           // alien in line (rocks only when they're the target)
-          (tgt ? aliens.concat(mining ? [tgt] : []) : aliens).forEach(function(o) {
+          aliens.concat(mining || sweep && rock ? [rock] : []).forEach(function(o) {
             if (fire || o.d > R + o.rad) return;
             var s = lead(me, o, S, k);
             if (s.hit && Math.abs(sd(me.r, s.a)) < Math.atan2(o.rad * TU.cone + .4, s.d)) { fire = true; whom = o; }
@@ -8162,9 +8245,10 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           if (ramIn) state = "SIDESTEP";
           B.aim = pick.a; B.up = pick.up; B.state = state;
           B.why = state === "FIGHT" ? tgt.K.name + " " + (1 + (tgt.lv || 0)) : state === "RECOVER" ? "shield " + Math.round(hp * 100) + "%, " + me.gems + " gems" : "";
-          return { aim: aim, up: pick.up, fire: fire, state: state, why: B.why, dodging: pick.hits, target: B.target, near: near,
+          var doomed = least >= pool && least > 0, use = arm(B, I, { hp: hp, near: near, doomed: doomed, fighting: state === "FIGHT" && !!whom });
+          return { use: use ? { i: use.i, code: use.c, name: use.w.n } : null, aim: aim, up: pick.up, fire: fire, state: state, why: B.why, dodging: pick.hits, target: B.target, near: near,
             // certain to die: every way out there is takes more than it has left
-            doomed: least >= pool && least > 0 };
+            doomed: doomed };
         }
         // ---- ships and upgrades ----
         // The way from one ship to another in the game's ship tree (`next` of
@@ -8193,7 +8277,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           for (var half = 1; half <= 2; half++) for (var i = 0; i < ORDER.length; i++) if ((levels[ORDER[i]] || 0) < Math.ceil(max * half / 2)) return ORDER[i];
           return null;
         }
-        return { create: create, tick: tick, phys: phys, lead: lead, kind: kind, lv: lv, nextShip: nextShip, nextStat: nextStat, AL: AL, TU: TU };
+        return { create: create, tick: tick, phys: phys, lead: lead, kind: kind, lv: lv, nextShip: nextShip, nextStat: nextStat, AL: AL, WP: WP, TU: TU };
       })();
       /*}INVCORE*/
       // ---- Invasion Pilot ----
@@ -8220,7 +8304,48 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         // (a custom game's own mode isn't known yet: the game sends "survival")
         if (IV.on && (j.data.mode === "invasion" || j.data.preferred)) { j.data.ecp_key = null; j.data.steamid = null; }
         IV.keyed = !!(j.data.ecp_key || j.data.steamid);
+        if (j.data.mode === "invasion" || j.data.preferred) ivRecNew();
         return IV.on ? JSON.stringify(j) : d;
+      };
+      // The match recorder: the server's own packets about ships, aliens, rocks,
+      // shots, gems and weapons, and the keys sent, with their times, so the
+      // simulator can be rebuilt from real matches. No names, chat or keys;
+      // kept in memory only (the last 3 matches) until you save the file.
+      var IV_OPS = {}, IV_MAX = 48e6;
+      [0, 100, 101, 102, 103, 110, 111, 112, 120, 121, 150, 175, 180, 181, 182, 183, 184, 185, 186, 187, 190, 206, 220, 221, 222].forEach(function(o) { IV_OPS[o] = 1; });
+      IV.recs = [];
+      function ivRecNew() { IV.recs.push({ at: Date.now(), t0: performance.now(), buf: new Uint8Array(1 << 18), n: 0, other: {}, full: false }); if (IV.recs.length > 3) IV.recs.shift(); }
+      function ivRecPut(b) {
+        var R = IV.recs[IV.recs.length - 1];
+        if (!R || R.full || !b.length) return;
+        if (!IV_OPS[b[0]] && b[0] < 250) { R.other[b[0]] = (R.other[b[0]] || 0) + 1; return; }
+        var need = R.n + 6 + b.length;
+        if (need > IV_MAX) { R.full = true; return; }
+        if (need > R.buf.length) { var nb = new Uint8Array(Math.min(IV_MAX, Math.max(need, R.buf.length * 2))); nb.set(R.buf.subarray(0, R.n)); R.buf = nb; }
+        var dv = new DataView(R.buf.buffer);
+        dv.setUint32(R.n, performance.now() - R.t0, true); dv.setUint16(R.n + 4, b.length, true); R.buf.set(b, R.n + 6); R.n = need;
+      }
+      // (what came in: b; what was sent: a control word (250) or one of the
+      // game's own few messages below (251))
+      window.__synInvRec = function(b) {
+        if (!IV.recs.length || !ivMode()) return;
+        if (b[0] !== 255) { ivRecPut(b); return; }
+        for (var i = 1; i < b.length;) { var l = b[i++]; if (l && i + l <= b.length) ivRecPut(b.subarray(i, i + l)); i += l; }
+      };
+      window.__synInvSent = function(d) {
+        if (!IV.recs.length || !ivMode()) return;
+        if (/^\d+$/.test(d)) { if (+d === IV.sentLast) return; IV.sentLast = +d; ivRecPut(new Uint8Array([250, d & 255, d >> 8 & 255])); return; }
+        var j; try { j = JSON.parse(d); } catch (e) { return; }
+        if (j && /^(UF10l|1gjk3|upgrade_spec|respawn|buy_life)$/.test(j.name)) ivRecPut(new TextEncoder().encode("\u0000" + JSON.stringify({ name: j.name, data: j.data })).map(function(c, i) { return i ? c : 251; }));
+      };
+      IV.saveRec = function() {
+        var L = IV.recs.filter(function(R) { return R.n > 0; }), g = getGS(), v = window.__studio && window.__studio.version;
+        if (!L.length) { hkToast("Nothing recorded yet: play an Invasion match first", "Invasion recorder"); return null; }
+        var head = new TextEncoder().encode(JSON.stringify({ format: 1, client: v || "", half: _aegisMapHalf || 0, matches: L.map(function(R) { return { bytes: R.n, other: R.other, full: R.full }; }) }) + "\n");
+        var blob = new Blob([head].concat(L.map(function(R) { return R.buf.subarray(0, R.n); })));
+        var put = function(bl, ext) { var a = document.createElement("a"); a.href = URL.createObjectURL(bl); a.download = "invasion-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + ext; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function() { URL.revokeObjectURL(a.href); }, 30000); hkToast("Saved " + a.download, "Invasion recorder"); };
+        if (typeof CompressionStream === "function") new Response(blob.stream().pipeThrough(new CompressionStream("gzip"))).blob().then(function(z) { put(z, ".sbrec.gz"); }, function() { put(blob, ".sbrec"); }); else put(blob, ".sbrec");
+        return L.length;
       };
       // the wave packet (opcode 206): the wave, and where every rock and alien is
       window.__synInvWave = function(b) {
@@ -8263,21 +8388,22 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         });
         var cl = W.sc[GN.gems] && W.sc[GN.gems].collectibles;
         for (var k in W.sc) { if (cl) break; var v = W.sc[k]; if (v && typeof v === "object" && Array.isArray(v.collectibles)) cl = v.collectibles; }
-        (cl || []).forEach(function(c) { if (c && typeof c.x === "number" && !(c.eat_time > 0)) picks.push({ x: c.x, y: c.y }); });
+        (cl || []).forEach(function(c) { if (c && typeof c.x === "number" && !(c.eat_time > 0)) picks.push({ x: c.x, y: c.y, code: c.type, age: W.tick != null && typeof c[GN.born] === "number" ? Math.max(0, (W.tick - c[GN.born]) / 60) : 0 }); });
         DG.inc.forEach(function(L) {
           var ow = _synLaserOwner[L.id];
           if (L.dmg >= 1 && !(ow && ow[0] !== 0)) bolts.push({ x: L.x, y: L.y, a: L.a, S: L.S, vx: L.vx, vy: L.vy, age: (now + pg / 2 - L.t0) / 1000, dmg: L.dmg, r: L.r || .4 });
         });
         var gen = Math.min(sp.genMax, (ms.gen || 0) + sp.regen * Math.max(0, now - ms.ts) / 1000), T = mc.type || mc.instance && mc.instance.type || {}, tier = T.level || Math.floor(ms.code / 100);
         var S = A.speed > 10 ? A.speed : sp.S;
-        IV.I = { now: now, grow: ms.code !== IV.ship, half: _aegisMapHalf || 1e9, me: { x: q.x, y: q.y, vx: q.vx, vy: q.vy, r: q.r, stun: q.stun, top: sp.top, inr: sp.inr, turn: sp.turn, fric: sp.fric || 1, rad: sp.rad,
+        var bar = W.g.weapons && W.g.weapons.weapons, wps = Array.isArray(bar) ? bar.map(function(w) { return w ? { code: w.code, ammo: w.ammo, ready: !(w.next_shot > W.tick) && now - IV.wpAt > 400 } : { code: 0, ammo: 0, ready: false }; }) : [];
+        IV.I = { now: now, weapons: wps, grow: ms.code !== IV.ship, half: _aegisMapHalf || 1e9, me: { x: q.x, y: q.y, vx: q.vx, vy: q.vy, r: q.r, stun: q.stun, top: sp.top, inr: sp.inr, turn: sp.turn, fric: sp.fric || 1, rad: sp.rad,
             shield: ms.shield, shieldMax: sp.shieldMax, gen: gen, genMax: sp.genMax, regen: sp.regen, gems: ms.crystals || 0, gemCap: tier * tier * 20, tier: tier },
           gun: { S: S, k: A.k > 0 ? A.k : 1, cost: sp.cost }, aliens: aliens, rocks: rocks, gems: duGems(W, H), picks: picks, bolts: bolts, wave: IV.wave, left: IV.left, rocksLeft: IV.rocksLeft, far: now - IV.farAt < 6000 ? IV.far : [] };
         var out = InvCore.tick(IV.B, IV.I);
         IV.active = true; IV.pressed = {}; IV.out = out; IV.why = out.state; IV.n++; IV.mine = sp; IV.tier = tier;
         ivBuy(now, W, ms, T, tier, out.doomed);
-        // (missiles, torpedoes and mines picked up on the way go on the big ones)
-        if (now - IV.wpAt > 1500) { IV.wpAt = now; var tg = aliens.filter(function(a) { return a.id === out.target; })[0]; if (tg && tg.hp >= 300 && tg.d < 45 && out.fire) try { fireAll(); } catch (e) {} }
+        // (a secondary: the pilot picks which and when, the server fires it)
+        if (out.use) { var AF = gameAct(); IV.wpAt = now; if (AF && AF.fire && AF.g === W.g) { IV.used = (IV.used || 0) + 1; try { AF.snd[AF.fire](out.use.i, out.use.code); IV.lastUse = { n: out.use.name, at: now }; } catch (e) {} } }
         return out;
       }
       // The ship, then its stats, then lives; each through the game's own
@@ -8378,6 +8504,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           h += row("WAVE", (IV.wave || "waiting") + " · " + IV.left + " aliens, " + (IV.rocksLeft || 0) + " rocks left");
           h += row("SHIELD", Math.round(I.me.shield) + " / " + Math.round(I.me.shieldMax));
           h += row("GEMS", I.me.gems + " / " + I.me.gemCap);
+          if (I.weapons.length) h += row("WEAPONS", I.weapons.map(function(w) { var K = InvCore.WP[w.code]; return (K ? K.n : w.code === 40 ? "Mining Pod" : w.code === 41 ? "Attack Pod" : w.code === 42 ? "Defense Pod" : "?") + (K ? " ×" + w.ammo : ""); }).join(", "));
           h += row("SHIP", IV.mine.name + (IV.next ? " → " + shipName(IV.next) : IV.levels ? " · stats " + IV.levels.join("") : ""));
         }
         ivRo.firstChild.innerHTML = h;
@@ -9094,7 +9221,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     var ships = hkShipList().filter(function(x) { return x.tier >= 3; });
     return row("Invasion Pilot (plays Invasion for you, solo; unranked)", "data-iv-on", V.on) +
       '<div class="option">Invasion ship to work up to<select data-iv-ship style="' + SEL_CSS + '">' + ships.map(function(x) { return '<option value="' + x.code + '"' + (x.code === V.ship ? " selected" : "") + ">" + hkEsc(x.name) + " (T" + x.tier + ")</option>"; }).join("") + "</select></div>" +
-      row("Invasion Pilot readout on screen", "data-iv-ro", V.readout);
+      row("Invasion Pilot readout on screen", "data-iv-ro", V.readout) +
+      '<div class="option">Invasion recording (your last 3 matches, for tuning the pilot; no names or chat)<button data-iv-rec style="' + SEL_CSS + '">Save file</button></div>';
   }
   function ivBind(P) {
     var V = window.__synInv, on = P.querySelector("[data-iv-on]"), sh = P.querySelector("[data-iv-ship]"), ro = P.querySelector("[data-iv-ro]");
@@ -9103,6 +9231,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     on.addEventListener("change", function() { V.set(on.checked); on.checked = !!V.on; });
     if (sh) sh.addEventListener("change", function() { V.setShip(sh.value); });
     if (ro) ro.addEventListener("change", function() { V.setReadout(ro.checked); });
+    var rc = P.querySelector("[data-iv-rec]");
+    if (rc) rc.addEventListener("click", function() { V.saveRec(); });
   }
   function duKindPick() { var v = LS("AEGIS_duel_kind"); return v === "NEW" || v === "LEGACY" ? v : "AUTO"; }
   function duBind(P) {

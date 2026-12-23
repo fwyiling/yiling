@@ -2,6 +2,7 @@
 // packets and the simulator's numbers; the page flies the ship by its control
 // messages. Proves the wiring (what it reads, its keys, upgrades, respawn),
 // not how a real match goes.
+//   BOX=1 rocks drop weapons; REC=<file> saves the client's own recording at the end (read it with read-rec.js)
 //   CL=<client> GAME=<index.js> OUT=<dir> SECS=40 KEY=<ecp key> LATE=1 node match.js
 const M = require('../../duel-pilot/dev/mock'), fs = require('fs'), D = require('./ships.json');
 const CL = process.env.CL || __dirname + '/../../clients/studio-client.user.js', OUT = process.env.OUT || '/tmp', SECS = +process.env.SECS || 40;
@@ -9,7 +10,10 @@ const src = fs.readFileSync(__dirname + '/../../clients/studio-client.user.js', 
 const C = new Function(src.slice(src.indexOf('/*{INVCORE*/'), src.indexOf('/*}INVCORE*/')) + 'return InvCore')();
 const HALF = 160, wr = d => ((d + HALF) % (2 * HALF) + 2 * HALF) % (2 * HALF) - HALF, hy = Math.hypot, at = (v, l) => Array.isArray(v) ? v[Math.min(l, v.length - 1)] : v, mix = (r, l, L) => Array.isArray(r) ? r[0] + (r[1] - r[0]) * l / L : r;
 let word = 0, words = 0, code = +process.env.SHIP || 101, lvl = 0, sp, me, id = 1, tick = 1000, wsx = null, nWave = 1, joins = [];
-const st = { fired: 0, hitA: 0, hitMe: 0, kills: 0, rocks: 0, deaths: 0, ups: [], specs: [], respawns: 0, gems: 0, lives: 0 };
+const st = { fired: 0, hitA: 0, hitMe: 0, kills: 0, rocks: 0, deaths: 0, ups: [], specs: [], respawns: 0, gems: 0, lives: 0, drops: 0, picked: 0, used: {} };
+const bar = [], boxes = [], AMMO = { 10: 4, 11: 2, 12: 1, 20: 8, 21: 4, 40: 1, 90: 2, 91: 2 };
+const sendBar = () => buf(5 + 3 * bar.length, b => { b[0] = 175; bar.forEach((w, i) => { b[5 + 3 * i] = w.c; b[6 + 3 * i] = w.a; b[7 + 3 * i] = Math.max(0, w.next - tick); }); });
+function box(x, y) { const c = [10, 11, 20, 20, 90, 91, 12][st.drops++ % 7], q = { id: id++ & 65535, c, x: wr(x), y: wr(y), t: tick }; boxes.push(q); buf(24, b => { b[0] = 184; b[1] = c; b.writeUInt32LE(tick, 2); b.writeUInt16LE(q.id, 6); b.writeFloatLE(q.x, 8); b.writeFloatLE(q.y, 12); }); }
 const L = i => lvl >>> 4 * i & 15;
 function spec() { const T = D.ships[code], s = T.specs, l = T.level; sp = { T, l, top: .004 * mix(s.ship.speed, L(6), l), inr: Math.exp(Math.log(.5) / (3000 / mix(s.ship.acceleration, L(7), l))), turn: .15 * mix(s.ship.rotation, L(7), l) / 100, shield: mix(s.shield.capacity, L(0), l), sreg: mix(s.shield.reload, L(1), l), gen: mix(s.generator.capacity, L(2), l), greg: mix(s.generator.reload, L(3), l), guns: T.lasers.map(g => ({ ...g, d: Math.round(mix(g.damage, L(4), l)), S: mix(g.speed, L(5), l), next: 0 })) }; if (me) Object.assign(me, { top: sp.top, inr: sp.inr, turn: sp.turn }); }
 spec();
@@ -17,7 +21,7 @@ const born = () => { me = { x: 0, y: 0, vx: 0, vy: 0, r: 0, stun: 0, fric: 1, to
 born();
 const aliens = [], rocks = [], bolts = [], mine = [], gems = [];
 const addA = (c, l) => { const A = D.aliens[c], a = Math.random() * 6.28; aliens.push({ id: id++, c, l, x: wr(me.x + Math.cos(a) * 70), y: wr(me.y + Math.sin(a) * 70), vx: 0, vy: 0, r: a, hp: at(A.shield, l), max: at(A.shield, l), rad: A.rad * at(A.scale, l) * .8, next: tick + 60 }); };
-(code < 500 ? [[10, 0], [10, 0], [10, 0]] : [[10, 0], [11, 0], [14, 0], [16, 0], [17, 0], [18, 0]]).forEach(x => addA(...x)); if (process.env.BOSS) addA(20, 0);
+(code < 500 ? [[10, 0], [10, 0], [10, 0]] : [[10, 0], [11, 0], [14, 0], [16, 0], [17, 0], [18, 0]]).forEach(x => addA(...x)); if (process.env.BOSS) addA(20, 0); if (process.env.BOX) setTimeout(() => { for (let i = 0; i < 4; i++) box(me.x + 15 + 6 * i, me.y + 10); }, 16000);
 for (let i = 0; i < 24; i++) rocks.push({ id: id++, x: (Math.random() - .5) * 320, y: (Math.random() - .5) * 320, vx: .03, vy: .02, size: 30 + Math.random() * 40 | 0, hp: 40 });
 const buf = (n, f) => { const b = Buffer.alloc(n); f(b); wsx && wsx.send(b); };
 function volley(who, h, list) { buf(8 + 32 * list.length, b => { b[0] = 100; b[1] = who; b.writeUInt16LE(h, 2); b.writeUInt32LE(tick, 4); list.forEach((q, i) => { const o = 8 + 32 * i; [q.x0, q.y0, 0, q.vx, q.vy, q.S].forEach((v, j) => b.writeFloatLE(v, o + 4 * j)); b.writeUInt16LE(q.id, o + 24); b.writeFloatLE(q.a, o + 26); b[o + 30] = 1; b[o + 31] = q.d; }); }); }
@@ -33,7 +37,8 @@ function step() {
   each(mine, b => { if (!fly(b)) return false; for (const a of aliens) if (hy(wr(b.x - a.x), wr(b.y - a.y)) < a.rad) { a.hp -= b.d; st.hitA++; return false; } for (const r of rocks) if (hy(wr(b.x - r.x), wr(b.y - r.y)) < r.size / 10) { r.hp -= b.d; return false; } return true; });
   each(bolts, b => { if (!fly(b)) return false; if (me.alive && hy(wr(b.x - me.x), wr(b.y - me.y)) < sp.T.radius * .8) { st.hitMe++; me.shield -= b.d; if (me.shield < 0) { me.gems += me.shield; me.shield = 0; if (me.gems < 0) { me.gems = 0; me.alive = false; st.deaths++; buf(13, q => { q[0] = 150; q[1] = 7; q[12] = b.d; }); } } buf(13, q => { q[0] = 101; q.writeUInt16LE(b.id, 2); q.writeFloatLE(b.x, 4); q.writeFloatLE(b.y, 8); q[12] = 7; }); return false; } return true; });
   each(aliens, a => { if (a.hp > 0) return true; st.kills++; buf(8, b => { b[0] = 222; b.writeUInt16LE(a.id, 2); b.writeUInt16LE(7, 4); b.writeUInt16LE(10, 6); }); for (let i = 0; i < 3; i++) gem(a.x + i * 2 - 2, a.y, 5); return false; });
-  each(rocks, r => { if (r.hp > 0) return true; st.rocks++; buf(4, b => { b[0] = 112; b.writeUInt16LE(r.id, 2); }); for (let i = 0; i < 3; i++) gem(r.x + i * 2 - 2, r.y, 6); return false; });
+  each(rocks, r => { if (r.hp > 0) return true; st.rocks++; buf(4, b => { b[0] = 112; b.writeUInt16LE(r.id, 2); }); for (let i = 0; i < 3; i++) gem(r.x + i * 2 - 2, r.y, 6); if (process.env.BOX) box(r.x, r.y); return false; });
+  each(boxes, q => { if (me.alive && bar.length < sp.l && hy(wr(q.x - me.x), wr(q.y - me.y)) < sp.T.radius + 2) { bar.push({ c: q.c, a: AMMO[q.c], next: tick + 30 }); st.picked++; buf(4, b => { b[0] = 183; b[1] = 7; b.writeUInt16LE(q.id, 2); }); sendBar(); return false; } return tick - q.t < 600; });
   each(gems, g => { if (me.alive && me.gems < sp.l * sp.l * 20 && hy(wr(g.x - me.x), wr(g.y - me.y)) < sp.T.radius + 2) { me.gems = Math.min(sp.l * sp.l * 20, me.gems + g.v); st.gems += g.v; buf(4, b => { b[0] = 121; b[1] = 7; b.writeUInt16LE(g.id, 2); }); return false; } return tick - g.t < 600; });
   if (!aliens.length) { nWave++; for (let i = 0; i < 5; i++) addA(code < 500 ? 10 + (Math.random() * 2 | 0) : [10, 11, 13, 14, 16, 17, 18][Math.random() * 7 | 0], 0); }
   aliens.forEach(a => { const A = D.aliens[a.c], dx = wr(me.x - a.x), dy = wr(me.y - a.y), d = hy(dx, dy), to = Math.atan2(dy, dx) + (d < 25 ? 2 : 0); a.r += Math.atan2(Math.sin(to - a.r), Math.cos(to - a.r)) * .05; const v = .004 * at(A.speed, a.l); a.vx += (Math.cos(a.r) * v - a.vx) * .04; a.vy += (Math.sin(a.r) * v - a.vy) * .04; a.x = wr(a.x + a.vx); a.y = wr(a.y + a.vy);
@@ -59,6 +64,7 @@ function frame(ws) {
       else if (j.name === 'respawn') { st.respawns++; if (!me.alive) born(); }
       else if (j.name === 'upgrade_spec') { st.specs.push(j.data); if (me.gems >= 5 * sp.l) { me.gems -= 5 * sp.l; lvl = (lvl + (1 << 4 * j.data)) >>> 0; spec(); } }
       else if (j.name === 'buy_life') st.lives++;
+      else if (j.name === '1gjk3') { const w = bar[j.data.index]; if (w && w.c === j.data.type && tick >= w.next) { st.used[w.c] = (st.used[w.c] || 0) + 1; w.next = tick + 60; if (w.c === 91) me.shield = Math.min(sp.shield, me.shield + 100); else if (w.c === 90) me.gen = Math.min(sp.gen, me.gen + 100); if (--w.a <= 0) bar.splice(j.data.index, 1); sendBar(); } else st.badUse = (st.badUse || 0) + 1; }
       else if (j.data && !/get_name|enter|ship_type/.test(j.name) || typeof j.data === 'number') { const c = typeof j.data === 'number' ? j.data : j.data.type || j.data.code; const nx = D.ships[code].next[c === 1 || c === 0 ? c : D.ships[code].next.indexOf(+c)]; st.ups.push(j.name + ':' + JSON.stringify(j.data)); if (nx && me.gems >= sp.l * sp.l * 20) { code = nx; lvl = 0; me.gems = 0; spec(); } } }); } });
   const p = L.page;
   if (process.env.KEY) await p.evaluate(k => { const g = window.activeStarblastGame; for (const o of Object.values(g).concat(Object.values(window.VDcdU0 || {}))) if (o && typeof o === 'object' && 'key' in o && 'custom' in o) { o.key = k; window.__keyed = 1; } }, process.env.KEY);
@@ -71,6 +77,7 @@ function frame(ws) {
   const see = () => p.evaluate(() => { const V = __synInv, I = V.I; return { why: V.why, st: V.out && V.out.state, tgt: V.out && V.out.why, n: V.n, wave: V.wave, left: V.left, far: V.far.length, next: V.next, lv: V.levels && V.levels.join(''), a: I && I.aliens.length, r: I && I.rocks.length, g: I && I.gems.length, b: I && I.bolts.length, me: I && { x: +I.me.x.toFixed(1), y: +I.me.y.toFixed(1), sh: I.me.shield, gen: Math.round(I.me.gen), gems: I.me.gems, tier: I.me.tier }, S: I && I.gun.S, k: I && I.gun.k, sent: __synAim.sentWord }; });
   const T0 = Date.now(); let k = 0;
   while (Date.now() - T0 < SECS * 1000) { await p.waitForTimeout(SECS * 1000 / 6); console.log(JSON.stringify(await see())); if (process.env.BTN) await p.screenshot({ path: OUT + '/btn' + k + '.png' }); if (++k === 3) await p.screenshot({ path: OUT + '/inv.png' }); }
+  if (process.env.REC) { const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.evaluate(() => __synInv.saveRec())]); await dl.saveAs(process.env.REC); console.log('recording', dl.suggestedFilename(), fs.statSync(process.env.REC).size, 'bytes'); }
   console.log('names', JSON.stringify(await p.evaluate(() => ({ from: __studioNames.from, changed: __studioNames.changed, missing: __studioNames.missing }))));
   console.log('server', JSON.stringify({ ship: D.ships[code].name, words, joins, ...st }), 'errors', L.errs().slice(0, 4).join(' | ') || 'none');
   await L.browser.close(); process.exit(0);

@@ -5,7 +5,7 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.7.0 (the app: 1.6.0, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.7.1 (the app: 1.6.1, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
@@ -78,6 +78,13 @@ Starblast's Christmas release rebuilt the game: three.js r187 now ships inline i
 
 ### 2.6.5 (app 1.5.5): the 2026-12-23 release
 - Names scrambled again; 26 client names mapped with `tools/remap-names.js` (scene `CS0n4r` -> `CxMl8z`, world `h5bGDM` -> `NE6VqU`, player ship `Y5OEvW` -> `kGRXJ5`), `index.js` updated. Nothing else needed.
+
+### 2.7.1 (app 1.6.1): the pilot's weapons, gems, aliens first, the match recorder
+- **Secondaries**: `arm()` in InvCore picks one weapon at a time from the bar (`WP`, the game's WEAPON_TYPES numbers). Rockets, missiles, torpedoes: nose on, no rock between, outside the blast, past the arming time, and most of the damage used; what's in flight counts as done. Mines: dropped ahead of what follows it. Cells: when nearly a whole one fits. Certain to die: all of it. The slots equal the ship's tier and a full bar picks nothing up: 2.7.0 hardly fired, so in the simulator 70 of 116 drops were lost to a full bar (now 66 picked up against 39).
+- **PICKUP / GEMS states**: a weapon drop is a goal even in a fight while a slot is free; loose gems come before the next rock (about 95% of rock gems picked up in the simulator, 71% before).
+- **Aliens first** (`TU.first: 1`): with a wave alive it goes to the aliens, not the rocks, in every ship; only big ones (1000+ shield) wait for tier 5.
+- **Recorder**: the last 3 Invasion matches' packets (whitelist `IV_OPS`, no names, chat or keys) in memory, saved by the panel's "Save file". `node invasion-pilot/dev/read-rec.js <file>` prints real waves, alien speeds and distances, dashes, drops, and what was left when each wave came.
+- **What isn't known**: the client and the official modding docs (github.com/pmgl/starblast-modding) don't say what each wave holds or how aliens steer. The docs do give Invasion's map_size (30, so 300 across) and that an alien drops a set gem amount and at most one set weapon. The owner doesn't want alien behaviour guessed: the wave plan and steering in `sim.js` are still guesses until a recording replaces them. Invasion Season 2 (new waves, new aliens, a queen) is announced in the game for its next update.
 
 ### 2.7.0 (app 1.6.0): names found by themselves, the Invasion Pilot
 - **Game names by pattern.** The 27 scrambled names the client reads are in `GN` (`GN.scene`, `GN.me`...). At load `readGameNames()` takes the game's inline script and `findGameNames()` finds each by the code around it; `window.__studioNames` = {from, changed, missing, names}. A release that only reshuffles names needs no client change. One that rewrites the code around a name can still lose that name: it keeps the last known one and warns in the console. Check a page with `node tools/check-names.js <index.js>`.
