@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio
 // @namespace    syndicate
-// @version      2.6.5
+// @version      2.7.0
 // @description  Starblast for recording: the game exactly as it looks, with less work for the GPU. Optional (in the \ panel): FOV zoom and extended view, full map radar with names, leaderboard ship icons, ESP, ship colour highlights, no stars, fast respawn, team lock bypass, Aim Assist, join a custom game by its link, Leave Game in the menu.
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -742,7 +742,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
   FXV.lightfx = LS("effets") === "0";
-  window.__studio = { version: "2.6.5", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.7.0", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -910,7 +910,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       "<li><b>Visuals</b>: ESP lines and boxes, stronger ship colours, extra info on ship tags (energy, lives), your own tag, low-poly gems and asteroids (faster), ship icons on the scoreboard.</li>" +
       "<li><b>Gameplay</b>: fast respawn, joining closed teams, your name in lowercase" + (app ? ", recording matches to Videos\\Starblast" : "") + ".</li>" +
       "<li><b>Radar</b>: the whole map on the game's radar with names and tiers; <kbd>E</kbd> opens a big radar.</li>" +
-      "<li><b>Combat</b>: <b>Aim Assist</b> (hold <kbd>Q</kbd>, or while firing) leads your shots onto an enemy; <b>Dodge Assist</b> steers out of shots; the <b>Duel Pilot</b> plays a Speedster duel for you: pick the opponent (or Auto) and the Speedster (Auto, Revamp or Legacy).</li>" +
+      "<li><b>Combat</b>: <b>Aim Assist</b> (hold <kbd>Q</kbd>, or while firing) leads your shots onto an enemy; <b>Dodge Assist</b> steers out of shots; the <b>Duel Pilot</b> plays a Speedster duel for you: pick the opponent (or Auto) and the Speedster (Auto, Revamp or Legacy). The <b>Invasion Pilot</b> plays Invasion for you: switch it on before you join. Its runs aren't ranked (it joins without your ECP).</li>" +
       "<li><b>Combat hotkeys</b>: give a key to quick-buys, Fire all, Full Equip (set a loadout per tier or ship), Sell all, Deposit gems and the Duel Pilot. Each is off until you set its key. <b>Auto Upgrade</b> upgrades to the ship you pick for each tier once your gems are full.</li>" +
       (xo ? "<li><b>GENESIS crossover</b>: GENESIS players get a gold tag, and see you too.</li>" : "") +
       "</ul>" +
@@ -1091,7 +1091,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   function aimOn() { return featOn("aim") || featOn("aimfire"); }
   // (the control messages go through the aim code for the Duel Pilot as well:
   // its moves go out that way, with Aim Assist itself off)
-  function ctlOn() { return aimOn() || !!(window.__synDuel && window.__synDuel.on); }
+  function ctlOn() { return aimOn() || !!(window.__synDuel && window.__synDuel.on) || !!(window.__synInv && window.__synInv.on); }
   function featSet(f, on) {
     FEAT_V[f] = !!on;
     try { localStorage.setItem(FEAT[f].key, on ? "1" : "0"); } catch (e) {}
@@ -1230,6 +1230,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   function onBinary(b) {
     if (b[0] === 0) _synShipStatus(b);
     else if (b[0] === 100 || b[0] === 101 || b[0] === 103) _synCombat(b);
+    else if (b[0] === 206 && window.__synInvWave) window.__synInvWave(b);
     else if (b[0] === 255) {
       for (var sy = 1; sy < b.length; ) {
         var sl = b[sy++];
@@ -1237,6 +1238,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           var st = b[sy];
           if (sl >= 48 && st === 0) _synShipStatus(b.subarray(sy, sy + sl));
           else if (st === 100 || st === 101 || st === 103) _synCombat(b.subarray(sy, sy + sl));
+          else if (st === 206 && window.__synInvWave) window.__synInvWave(b.subarray(sy, sy + sl));
         }
         sy += sl;
       }
@@ -1316,9 +1318,12 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           if (ctlOn() && window.__synAimRewrite) { try { ad = window.__synAimRewrite(d, ws); } catch (e) { ad = d; } }
           return _synCtlSend(ws, ad);
         }
+        // (the Invasion Pilot's runs are joined without the ECP key: never ranked)
+        var a0 = d;
+        if (typeof d === "string" && window.__synInvJoin) { try { d = window.__synInvJoin(d); } catch (e) { d = a0; } }
         // (your name as typed, Lowercase names)
         if (typeof d === "string" && window.__studioNameCase) { try { var nd = window.__studioNameCase(d); if (nd !== d) return Object.getPrototypeOf(ws).send.call(ws, nd); } catch (e) {} }
-        return Object.getPrototypeOf(ws).send.apply(ws, arguments);
+        return Object.getPrototypeOf(ws).send.call(ws, d);
       };
       ws.addEventListener("message", function(evt) {
         var d = evt.data;
@@ -1354,6 +1359,91 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     window.WebSocket = PatchedWS;
   })();
 
+  // ---- The game's scrambled names, looked up (2.7.0) ----
+  // Starblast's page gives its own properties new six-character names at every
+  // release. The ones this client reads are found again in the page's code each
+  // time it loads, from the plain words next to them (mode names, status fields,
+  // packet offsets), so a release that only reshuffles names breaks nothing. The
+  // names below are the last release's: used for any that can't be found.
+  // window.__studioNames says which were (tools/check-names.js tests a page).
+  // <game-names>
+  var GN = {
+    hsv: "xx44tO",
+    Ship: "vlR94i",
+    scene: "CxMl8z",
+    world: "NE6VqU",
+    group: "PPW023",
+    game: "VDcdU0",
+    mesh: "R6hqEk",
+    me: "kGRXJ5",
+    tick: "H5BMtP",
+    ctl: "FqZne5",
+    inertia: "fhML7Z",
+    turn: "B6NDOw",
+    rocks: "YVy2wM",
+    gems: "l3RrZ5",
+    born: "DwG87g",
+    vx: "ttS5eC",
+    vy: "ntiAv0",
+    hud: "aa7yfY",
+    radar: "MC9kLI",
+    dots: "pbO3DF",
+    shown: "os7aPG",
+    update: "WJ22c3",
+    clock: "T9v3b2",
+    psize: "RoN11m",
+    w: "h9Pp3u",
+    h: "c5wcOc",
+    y: "OKHts8"
+  };
+  function findGameNames(src) {
+    var W = "([\\w$]+)", X = "[\\w$]+", out = {}, missing = [];
+    // [names, a plain landmark, how far around it to look, the pattern]
+    [
+      ["game", 'super("invasion","Invasion")', 20, 80, 'super\\("invasion","Invasion"\\),this\\.' + W + "="],
+      ["scene world", ".survival_start=", 60, 20, "this\\." + X + "\\." + W + "\\." + W + "\\.survival_start="],
+      ["me", ".status.contribution+=", 60, 30, "this\\." + X + "\\." + W + "\\.status\\.contribution\\+="],
+      ["hud", ".figures.bonus(", 60, 20, "display\\.screen\\." + W + "\\.figures\\.bonus\\("],
+      ["radar dots", ".updateAsteroidsAliens(", 80, 30, "display\\.screen\\." + X + "\\." + W + "\\." + W + "\\.updateAsteroidsAliens\\("],
+      ["gems", "case 121:", 0, 200, "this\\." + X + "\\." + X + "\\." + W + "\\.eat\\("],
+      ["tick", ">this.last_update+90", 40, 20, "\\." + W + ">this\\.last_update\\+90"],
+      ["vx vy", ".getFloat32(18,!0)", 80, 80, "this\\.y=" + X + "\\.getFloat32\\(14,!0\\),this\\." + W + "=" + X + "\\.getFloat32\\(18,!0\\),this\\." + W + "=" + X + "\\.getFloat32\\(22,!0\\)"],
+      ["inertia turn", "this.type.specs.ship.rotation", 120, 40, "this\\." + W + "=Math\\.exp\\(Math\\.log\\(\\.5\\)/\\(3e3/" + X + "\\)\\),this\\." + W + "=\\.15\\*"],
+      ["ctl", ",shipmodel:", 60, 40, "\\{" + W + ":" + X + ",model:" + X + ",shipmodel:" + X + "\\}"],
+      ["Ship", ".exportThumbnail(", 60, 20, W + "\\.exportThumbnail\\("],
+      ["hsv", ".hsvToRgbHex(", 30, 20, W + "\\.hsvToRgbHex\\("],
+      ["group mesh", '.rotation.order="ZYX"', 60, 140, "this\\." + W + "=new THREE\\.Group,this\\." + X + '\\.rotation\\.order="ZYX",this\\.' + X + "\\(\\),this\\." + W + "=new THREE\\.Mesh\\(this\\.geometry,this\\.material\\)"],
+      ["born", "this.points=", 20, 80, "this\\.points=" + X + ",this\\." + W + "=" + X + ",this\\.id="],
+      ["shown", 'getAttribute("oldpos").needsUpdate', 220, 10, 'getAttribute\\("' + W + '"\\)\\.needsUpdate=!0,this\\.geometry\\.getAttribute\\("time"\\)'],
+      ["clock psize", ',mypos:{type:"v2"', 160, 20, W + ':\\{type:"f",value:\\(Date\\.now\\(\\)-this\\.' + X + "\\)/1e3\\}," + W + ':\\{type:"f",value:1\\},mypos:'],
+      ["y w h", "this.px=", 10, 120, "this\\.px=" + X + ",this\\." + W + "=" + X + ",this\\." + W + "=" + X + ",this\\." + W + "=" + X + ",this\\.level="],
+      ["rocks", "asteroidStatus(", 0, 200, "asteroidStatus\\(" + X + "\\)\\{[^}]*?=this\\." + W + ","],
+      ["update", "alienStatus(", 0, 260, "\\.id===" + X + "\\)return " + X + "\\." + W + "\\("]
+    ].forEach(function(r) {
+      var keys = r[0].split(" "), re = new RegExp(r[4]), i = -1, m = null, tries = 0;
+      while (!m && tries++ < 400 && (i = src.indexOf(r[1], i + 1)) !== -1) m = re.exec(src.slice(Math.max(0, i - r[2]), i + r[1].length + r[3]));
+      if (m) keys.forEach(function(k, n) { out[k] = m[n + 1]; }); else missing = missing.concat(keys);
+    });
+    return { names: out, missing: missing };
+  }
+  // </game-names>
+  function readGameNames() {
+    var S = window.__studioNames;
+    if (S && S.from === "page") return true;
+    var list = document.scripts;
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i].src ? "" : list[i].textContent;
+      if (t.length < 5e5 || t.indexOf('super("invasion","Invasion")') === -1) continue;
+      try {
+        var R = findGameNames(t), changed = 0;
+        for (var k in R.names) if (GN[k] !== R.names[k]) { GN[k] = R.names[k]; changed++; }
+        window.__studioNames = { from: "page", changed: changed, missing: R.missing, names: GN };
+        if (R.missing.length) console.warn("[Studio] game names not found on this page (the last known ones are used): " + R.missing.join(", "));
+      } catch (e) { window.__studioNames = { from: "page", error: String(e), names: GN }; }
+      return true;
+    }
+    return false;
+  }
   // ---- the game's own state ----
   var _hashTrusted = false;
   window.addEventListener("hashchange", function() { _hashTrusted = true; });
@@ -1835,7 +1925,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         set: function(v) {
           if (prev && prev.set) { try { prev.set.call(this, v); } catch (e) {} }
           else Object.defineProperty(this, "using_gamepad", { value: v, writable: true, enumerable: true, configurable: true });
-          try { if (typeof this.startPrivateGame === "function") window.__sbGameObj = this; } catch (e) {}
+          try { if (typeof this.startPrivateGame === "function") { readGameNames(); window.__sbGameObj = this; } } catch (e) {}
         }
       });
     } catch (e) {}
@@ -1857,6 +1947,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
     } catch (e) {}
   }, 500);
+  (function namesLoop(n) { if (!readGameNames() && n < 1200) setTimeout(function() { namesLoop(n + 1); }, 50); })(0);
   // ---- The home screen (2.5.26; a cockpit since 2.5.28, STUDIO_home) ----
   // The game's menu as an anime-mecha cockpit: behind it, your picture if
   // you set one (\ > Visuals > Home background: a link, or a picture from
@@ -2444,7 +2535,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     { id: "sellall", label: "Sell all weapons" },
     { id: "depositgems", label: "Deposit gems (again: stop)" },
     // (its own key handler, in the Duel Pilot)
-    { id: "duelpilot", label: "Duel Pilot on / off" }
+    { id: "duelpilot", label: "Duel Pilot on / off" },
+    { id: "invpilot", label: "Invasion Pilot on / off" }
   ];
   var HK_WEAPONS = [
     { code: 10, price: 100, label: "Rockets" }, { code: 11, price: 250, label: "Missiles" }, { code: 12, price: 500, label: "Torpedo" },
@@ -2627,7 +2719,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   }
   setInterval(function() {
     try {
-      if (!featOn("autoupgrade") || !inGame() || Date.now() < auNext) return;
+      if (!featOn("autoupgrade") || window.__synInv && window.__synInv.on || !inGame() || Date.now() < auNext) return;
       var g = getGS(), code = myCode(g);
       if (!g || !code) return;
       var target = +hkJSON("STUDIO_autoupgrade")[Math.floor(code / 100)];
@@ -2667,6 +2759,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     if (!inGame()) return;
     try {
       if (hkMatch("autostrafe", e)) toggleStrafe();
+      if (hkMatch("invpilot", e) && window.__synInv) window.__synInv.toggle();
       if (hkMatch("fireall", e)) fireAll();
       HK_LIST.forEach(function(h) { if (h.code && hkMatch(h.id, e)) quickBuy(h.code); });
       if (hkMatch("fullequip", e)) fullEquip();
@@ -2858,7 +2951,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   // for at once, then again (gently) while the game still waits
   var _origSetTimeout = window.setTimeout;
   window.setTimeout = function(fn, delay) {
-    if (delay > 500 && typeof fn === "function" && featOn("fastrespawn")) {
+    if (delay > 500 && typeof fn === "function" && featOn("fastrespawn") && !(window.__synInv && window.__synInv.on)) {
       try {
         var src = Function.prototype.toString.call(fn);
         if (src.indexOf("killed(") >= 0 || src.indexOf("pending_respawn") >= 0) {
@@ -2872,7 +2965,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   };
   var _fastResp = { last: 0, n: 0 };
   setInterval(function() {
-    if (!featOn("fastrespawn")) return;
+    if (!featOn("fastrespawn") || window.__synInv && window.__synInv.on) return;
     try {
       var s = window.__sbGameObj ? { g: window.__sbGameObj } : window.module && window.module.exports && window.module.exports.settings, pending = false;
       if (!s) return;
@@ -4150,7 +4243,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               var hl = teamColor(this), T = window.THREE;
               if (hl != null && T && T.MeshPhongMaterial) { this.material = new T.MeshPhongMaterial({ color: hl, emissive: darken(hl), specular: 0x111111, shininess: 10 }); return; }
               var r = n !== "buildFullColorMaterial" && featOn("highcontrast") ? full.apply(this, arguments) : orig.apply(this, arguments);
-              var m = this.material, H = window.xx44tO;
+              var m = this.material, H = window[GN.hsv];
               if (featOn("saturate") && m && m.emissive && m.emissive.setHex && typeof this.hue === "number" && H && typeof H.hsvToRgbHex === "function") m.emissive.setHex(H.hsvToRgbHex(this.hue, 1, 1));
               return r;
             } finally { this.__stMat = 0; }
@@ -4165,7 +4258,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       function norm(s) { return String(s || "").replace(/(…|\.\.\.)\s*$/, "").replace(/\s+/g, " ").trim().toLowerCase(); }
       function shipIcon(code) {
         if (!iconOwner) {
-          if (window.vlR94i && typeof window.vlR94i.getShipIcon === "function") iconOwner = window.vlR94i;
+          if (window[GN.Ship] && typeof window[GN.Ship].getShipIcon === "function") iconOwner = window[GN.Ship];
           else if (Date.now() - iconAt > 3000) {
             iconAt = Date.now();
             for (var k in window) {
@@ -4393,13 +4486,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
       // the ships the game is drawing this frame, by id
       function drawnShips() {
-        var g = getGS(), sc = g && g.CxMl8z, w = sc && sc.NE6VqU, out = {}, list = w && Array.isArray(w.ships) ? w.ships : [];
+        var g = getGS(), sc = g && g[GN.scene], w = sc && sc[GN.world], out = {}, list = w && Array.isArray(w.ships) ? w.ships : [];
         for (var i = 0; i < list.length; i++) {
           var e = list[i], c = e && ctlOf(e), m = e && e.model;
           if (!c || !m || !m.position || c.status.alive === false || m.visible === false) continue;
           out[c.status.id] = { x: m.position.x, y: m.position.y, m: m };
         }
-        return { list: out, me: sc && sc.ship && sc.ship.PPW023 && sc.ship.PPW023.position };
+        return { list: out, me: sc && sc.ship && sc.ship[GN.group] && sc.ship[GN.group].position };
       }
       // Far ships: the radar gives each one's spot about once a second, in
       // coarse steps. Each is flown on between samples along the trend of
@@ -4686,7 +4779,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         P.createMainMenu = function() {
           var r = create.apply(this, arguments);
           try {
-            var G = this.VDcdU0, MB = window.MenuButton;
+            var G = this[GN.game], MB = window.MenuButton;
             if (MB && G && !G.is_mobile_app && Array.isArray(this.buttons) && !this.buttons.some(function(b) { return b && (b.id === "quit_to_menu" || b.id === "quit"); })) {
               this.leave = new MB(G, this, "LEAVE GAME", "quit_to_menu");
               this.addButton(this.leave);
@@ -4789,7 +4882,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           try { r = draw.apply(this, arguments); }
           finally { if (c) try { delete c.fillRect; delete c.fillText; } catch (e) {} }
           try {
-            var m = this.R6hqEk;
+            var m = this[GN.mesh];
             // the game sets the tag's size as it draws it: kept as the base
             if (m) this.__sbBase = [m.scale.x, m.scale.y];
             if (c && m && info.l != null) {
@@ -4812,7 +4905,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         };
         P[k.upd] = function(g, name, st, ins) {
           try {
-            var mine = st && (st.id === window.__synMyShipId || g && g.CxMl8z && g.CxMl8z.kGRXJ5 && g.CxMl8z.kGRXJ5.status === st), md = g && g.mode, info = null;
+            var mine = st && (st.id === window.__synMyShipId || g && g[GN.scene] && g[GN.scene][GN.me] && g[GN.scene][GN.me].status === st), md = g && g.mode, info = null;
             if (featOn("tagextra") && st && ins && !mine && !(md && md.anonymous_ships)) {
               var energy = ins.generator_capacity > 0 && typeof st.generator === "number" ? Math.min(100, Math.round(100 * st.generator / ins.generator_capacity)) : null;
               // lives left, as the game counts its own (lives - 1); none where
@@ -4836,7 +4929,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           } catch (e) {}
           var r = upd.apply(this, arguments);
           try {
-            var m = this.R6hqEk;
+            var m = this[GN.mesh];
             if (m && this.__sbBase) {
               var mul = featOn("tagzoomscale") ? Math.max(1, window.__aegisFovFactor || 1) : 1;
               if (m.scale.x !== this.__sbBase[0] * mul || m.scale.y !== this.__sbBase[1] * mul) m.scale.set(this.__sbBase[0] * mul, this.__sbBase[1] * mul, 1);
@@ -4879,7 +4972,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       var el = null, base = null;
       setInterval(function() {
         try {
-          var g = getGS(), md = g && g.mode, info = md && md.game_info, w = g && g.CxMl8z && g.CxMl8z.NE6VqU;
+          var g = getGS(), md = g && g.mode, info = md && md.game_info, w = g && g[GN.scene] && g[GN.scene][GN.world];
           if (!featOn("survtimer") || !inGame() || !md || md.id !== "survival" || !info) { if (el) el.style.display = "none"; base = null; return; }
           if (!base || base.info !== info) {
             if (typeof info.servertime !== "number") return;
@@ -5038,10 +5131,10 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         if (now - SPEC.at > 300) {
           SPEC.at = now; SPEC.map = {};
           try {
-            var g = getGS(), sc = g && g.CxMl8z, w = sc && sc.NE6VqU;
+            var g = getGS(), sc = g && g[GN.scene], w = sc && sc[GN.world];
             var add = function(c) { if (c && c.status && c.status.id != null) { var sp = duSpec(c, g); if (sp) SPEC.map[c.status.id] = sp; } };
             if (w && Array.isArray(w.ships)) for (var i = 0; i < w.ships.length; i++) add(duCtl(w.ships[i]));
-            add(g && g.kGRXJ5); add(sc && sc.kGRXJ5);
+            add(g && g[GN.me]); add(sc && sc[GN.me]);
           } catch (e) {}
         }
         return id != null ? SPEC.map[id] || null : null;
@@ -5648,7 +5741,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
       window.__synDodgeVolley = function(b) {
         try { duVolley(b); } catch (e) {}
-        if (!C.dodge && !DU.on) return;
+        if (!C.dodge && !DU.on && !(window.__synInv && window.__synInv.on)) return;
         var me = myId();
         if (me == null || b[1] === me || !foe(b[1], me)) return;
         var my = _synStat[me];
@@ -7321,14 +7414,14 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       window.__synCombatBindsExtra = [ { id: "duelpilot", label: "Duel Pilot on/off (Speedster duels)" } ];
       // ---- the game's ship types: each variant's real numbers ----
       function duWorld() {
-        var g = getGS(), sc = g && g.CxMl8z, w = sc && sc.NE6VqU, me = sc && (sc.kGRXJ5 || sc.ship);
+        var g = getGS(), sc = g && g[GN.scene], w = sc && sc[GN.world], me = sc && (sc[GN.me] || sc.ship);
         if (!w || !me || !Array.isArray(w.ships)) return null;
-        return { g: g, sc: sc, w: w, me: me, tick: typeof w.H5BMtP === "number" ? w.H5BMtP : null };
+        return { g: g, sc: sc, w: w, me: me, tick: typeof w[GN.tick] === "number" ? w[GN.tick] : null };
       }
       var duCtlOf = new WeakMap();
       function duCtl(e) {
         if (!e) return null;
-        if (e.FqZne5 && e.FqZne5.status) return e.FqZne5;
+        if (e[GN.ctl] && e[GN.ctl].status) return e[GN.ctl];
         var c = duCtlOf.get(e);
         if (c === undefined) { c = Object.values(e).find(function(o) { return o && o.status && typeof o.status.x === "number" && o.status.id != null; }) || null; duCtlOf.set(e, c); }
         return c;
@@ -7347,7 +7440,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         var sh = t.specs && t.specs.ship || {}, mo = g && g.mode && g.mode.options || {}, L = null;
         (ins.lasers || []).forEach(function(l) { if (l && l.type && (!L || l.damage * (l.type.number || 1) > L.damage * (L.type.number || 1))) L = l; });
         if (!L) return null;
-        return { name: String(t.name || "#" + t.code), code: t.code, mass: +sh.mass || 100, top: ins.speed * (+mo.speed_mod || 1), inr: ins.fhML7Z, turn: ins.B6NDOw, fric: +mo.friction_ratio || 1,
+        return { name: String(t.name || "#" + t.code), code: t.code, mass: +sh.mass || 100, top: ins.speed * (+mo.speed_mod || 1), inr: ins[GN.inertia], turn: ins[GN.turn], fric: +mo.friction_ratio || 1,
           genMax: ins.generator_capacity, regen: ins.generator_reload, shieldMax: ins.shield_capacity, cost: L.damage * (L.type.number || 1), mainDmg: L.damage, S: L.speed, rate: +L.type.rate || 1,
           rad: +t.radius || RAD[t.code] || 3, gunFwd: Math.max(0, -parseFloat(L.type.y) || 0) };
       }
@@ -7474,13 +7567,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
       // the gems on the field (the game's own), where they will be when our word lands
       function duGems(W, H) {
-        var cm = W.sc && W.sc.l3RrZ5, list = cm && cm.l3RrZ5, out = [], tick = W.tick;
+        var cm = W.sc && W.sc[GN.gems], list = cm && cm[GN.gems], out = [], tick = W.tick;
         if (!Array.isArray(list)) return out;
         list.forEach(function(c) {
           if (!c || typeof c.x !== "number" || c.eater || c.eat_time > 0) return;
           var k = 1, age = 9;
-          if (tick != null && typeof c.DwG87g === "number") { age = (tick - c.DwG87g) / 60 + H; k = age > 0 ? 1 - Math.exp(-age) : 0; }
-          out.push({ x: c.x + (c.ttS5eC || 0) * k, y: c.y + (c.ntiAv0 || 0) * k, v: +c.points || 1, age: age });
+          if (tick != null && typeof c[GN.born] === "number") { age = (tick - c[GN.born]) / 60 + H; k = age > 0 ? 1 - Math.exp(-age) : 0; }
+          out.push({ x: c.x + (c[GN.vx] || 0) * k, y: c.y + (c[GN.vy] || 0) * k, v: +c.points || 1, age: age });
         });
         return out;
       }
@@ -7704,16 +7797,16 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       DU.setReadout = function(v) { DU.readout = !!v; duSave(); DU.changed && DU.changed(); };
       // (in Studio's style: the \ panel's blue, Play, square, gold for warnings)
       var DU_BG = "linear-gradient(160deg,hsla(205,27%,18%,.94),hsla(205,30%,12%,.94))", DU_EDGE = "3px solid hsla(205,30%,45%,.55)", DU_MUTE = "hsl(205,35%,70%)", DU_GOLD = "hsl(48,100%,62%)";
-      var DU_CSS = "#syn-duel-ro{position:fixed;left:14px;top:252px;z-index:9991;pointer-events:none;width:300px;display:none;font-family:Play,Verdana,sans-serif;color:#fff;background:" + DU_BG + ";border-left:" + DU_EDGE + ";border-right:" + DU_EDGE + ";box-shadow:0 0 18px rgba(0,0,0,.6);text-shadow:0 0 6px hsla(200,100%,70%,.25)}" +
-        "#syn-duel-ro .in{padding:8px 11px 9px}" +
-        "#syn-duel-ro .hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:" + DU_MUTE + ";margin:-8px -11px 7px;padding:6px 11px;background:hsl(205,25%,21%);border-bottom:3px solid hsl(205,30%,45%)}" +
-        "#syn-duel-ro .tk{display:none}" +
-        "#syn-duel-ro .st{font-size:11px;letter-spacing:.1em;padding:1px 7px;border:1px solid hsla(205,30%,55%,.7);color:#fff;background:hsl(205,25%,24%);text-shadow:none}" +
-        "#syn-duel-ro .st.hot{background:hsl(205,30%,45%);border-color:hsl(205,30%,55%)}#syn-duel-ro .st.warn{color:#1a1405;background:" + DU_GOLD + ";border-color:" + DU_GOLD + "}#syn-duel-ro .st.dim{color:" + DU_MUTE + ";background:transparent}" +
-        "#syn-duel-ro .row{display:grid;grid-template-columns:62px 1fr;gap:6px;font-size:12px;line-height:1.5;color:#fff}" +
-        "#syn-duel-ro .k{color:" + DU_MUTE + ";letter-spacing:.1em;font-size:10px;padding-top:2px;text-transform:uppercase}" +
-        "#syn-duel-ro .bar{position:relative;height:4px;background:hsla(205,30%,45%,.3);margin:5px 0 2px}#syn-duel-ro .bar i{position:absolute;left:0;top:0;bottom:0;background:hsl(200,80%,70%)}#syn-duel-ro .bar b{position:absolute;top:-2px;width:2px;height:8px;background:" + DU_GOLD + "}" +
-        "#syn-duel-ro .why{margin-top:6px;padding-top:5px;border-top:1px solid hsla(205,30%,45%,.45);font-size:11px;color:" + DU_MUTE + ";line-height:1.45}" +
+      var DU_CSS = ".syn-pilot-ro{position:fixed;left:14px;top:252px;z-index:9991;pointer-events:none;width:300px;display:none;font-family:Play,Verdana,sans-serif;color:#fff;background:" + DU_BG + ";border-left:" + DU_EDGE + ";border-right:" + DU_EDGE + ";box-shadow:0 0 18px rgba(0,0,0,.6);text-shadow:0 0 6px hsla(200,100%,70%,.25)}" +
+        ".syn-pilot-ro .in{padding:8px 11px 9px}" +
+        ".syn-pilot-ro .hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:" + DU_MUTE + ";margin:-8px -11px 7px;padding:6px 11px;background:hsl(205,25%,21%);border-bottom:3px solid hsl(205,30%,45%)}" +
+        ".syn-pilot-ro .tk{display:none}" +
+        ".syn-pilot-ro .st{font-size:11px;letter-spacing:.1em;padding:1px 7px;border:1px solid hsla(205,30%,55%,.7);color:#fff;background:hsl(205,25%,24%);text-shadow:none}" +
+        ".syn-pilot-ro .st.hot{background:hsl(205,30%,45%);border-color:hsl(205,30%,55%)}.syn-pilot-ro .st.warn{color:#1a1405;background:" + DU_GOLD + ";border-color:" + DU_GOLD + "}.syn-pilot-ro .st.dim{color:" + DU_MUTE + ";background:transparent}" +
+        ".syn-pilot-ro .row{display:grid;grid-template-columns:62px 1fr;gap:6px;font-size:12px;line-height:1.5;color:#fff}" +
+        ".syn-pilot-ro .k{color:" + DU_MUTE + ";letter-spacing:.1em;font-size:10px;padding-top:2px;text-transform:uppercase}" +
+        ".syn-pilot-ro .bar{position:relative;height:4px;background:hsla(205,30%,45%,.3);margin:5px 0 2px}.syn-pilot-ro .bar i{position:absolute;left:0;top:0;bottom:0;background:hsl(200,80%,70%)}.syn-pilot-ro .bar b{position:absolute;top:-2px;width:2px;height:8px;background:" + DU_GOLD + "}" +
+        ".syn-pilot-ro .why{margin-top:6px;padding-top:5px;border-top:1px solid hsla(205,30%,45%,.45);font-size:11px;color:" + DU_MUTE + ";line-height:1.45}" +
         "#syn-duel-warn{position:fixed;inset:0;z-index:2147483647;background:rgba(3,8,12,.6);display:flex;align-items:center;justify-content:center}" +
         "#syn-duel-warn .box{width:440px;max-width:calc(100vw - 32px);background:" + DU_BG + ";border-left:" + DU_EDGE + ";border-right:" + DU_EDGE + ";box-shadow:0 0 30px rgba(0,0,0,.7)}" +
         "#syn-duel-warn .in{padding:0 22px 16px;font-family:Play,Verdana,sans-serif;color:#fff;font-size:14px;line-height:1.55}" +
@@ -7757,7 +7850,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         var show = DU.on && DU.readout && inGame();
         if (!show) { if (ro) ro.style.display = "none"; return; }
         duStyle();
-        if (!ro) { ro = document.createElement("div"); ro.id = "syn-duel-ro"; ro.innerHTML = '<div class="in"></div>'; document.body.appendChild(ro); }
+        if (!ro) { ro = document.createElement("div"); ro.id = "syn-duel-ro"; ro.className = "syn-pilot-ro"; ro.innerHTML = '<div class="in"></div>'; document.body.appendChild(ro); }
         ro.style.display = "block";
         // (beside the side panel when it is open, never under it)
         var hp = document.getElementById("aegis-hud"), hr = hp && getComputedStyle(hp).display !== "none" && getComputedStyle(hp).visibility !== "hidden" ? hp.getBoundingClientRect() : null;
@@ -7790,6 +7883,506 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
       (function duLoop() { requestAnimationFrame(duLoop); duReadout(Date.now()); })();
       setInterval(function() { if (document.hidden) duReadout(Date.now()); }, 250);
+      /*{INVCORE*/
+      // ---- InvCore: how the Invasion Pilot decides ----
+      // No game objects in here: state in, keys out, so the offline simulator
+      // (invasion-pilot/dev/sim.js) runs this same code. Every tick it flies a
+      // few dozen choices of heading and engine 1.2 s ahead in the game's own
+      // ship physics, among the aliens, their shots, the rocks and the gems,
+      // and takes the cheapest.
+      var InvCore = (function() {
+        var PI = Math.PI, hy = Math.hypot;
+        function wr(d, h) { var s = 2 * h; return ((d + h) % s + s) % s - h; }
+        function sd(a, b) { return Math.atan2(Math.sin(a - b), Math.cos(a - b)); }
+        // What each alien is, from the game's own table (ALIEN_TYPES), a value
+        // per level: shield, damage a shot, shots a second, shot speed. And
+        // how it's fought: keep = the distance held from it, pri = how much
+        // sooner than its distance says it's picked, ram = it hits by ramming
+        // (stay out of its way: it can't be out-shot up close).
+        var AL = {
+          10: { name: "Chicken", hp: [10, 20, 50, 1000], dmg: [8, 10, 15, 30], rate: [1, 2, 3, 2], keep: [24, 26, 30, 44], pri: 0 },
+          11: { name: "Crab", hp: [30, 60, 120], dmg: [8, 10, 15], rate: [5, 5, 5], keep: [28, 32, 36], pri: 8 },
+          12: { name: "Fortress", hp: [1200, 2500], dmg: [15, 50], rate: [3, 2], keep: [44, 48], pri: -25 },
+          13: { name: "Caterpillar", hp: [50], dmg: [1], rate: [1], keep: [18], pri: -5 },
+          14: { name: "Candlestick", hp: [80, 80, 80], dmg: [4, 5, 5], rate: [2, 3, 4], keep: [34, 36, 38], pri: 6 },
+          15: { name: "Hirsute", hp: [1500, 2500], dmg: [50, 80], rate: [2, 1.7], keep: [46, 50], pri: -25 },
+          16: { name: "Piranha", hp: [40, 75, 120, 1750], dmg: [1, 1, 1, 1], rate: [.25, .5, .75, 1], keep: [36, 40, 42, 50], pri: 14, ram: [20, 35, 50, 90] },
+          17: { name: "Pointu", hp: [80, 100, 150], dmg: [5, 6, 7], rate: [6, 7, 8], keep: [34, 36, 40], pri: 8 },
+          18: { name: "Fork", hp: [100, 200, 300], dmg: [15, 15, 15], rate: [.8, 1.3, 2], keep: [34, 38, 42], pri: 4 },
+          19: { name: "Saucer", hp: [1000, 2500, 4000], dmg: [120, 150, 200], rate: [.3, .4, .5], keep: [44, 48, 50], pri: -20 },
+          20: { name: "Boss", hp: [5000, 10000], dmg: [200, 300], rate: [1, 1.2], keep: [48, 52], pri: -40 }
+        };
+        var OTHER = { name: "Alien", hp: [500], dmg: [30], rate: [1], keep: [42], pri: 0 };
+        function kind(code) { return AL[code] || OTHER; }
+        function lv(a, n) { return a[Math.min(n || 0, a.length - 1)]; }
+        // one tick of the game's ship physics
+        function phys(q, aim, up) {
+          if (!(q.stun > 0)) {
+            var d = sd(aim, q.r);
+            if (Math.abs(d) < 5 * q.turn) q.r += d * .2; else q.r += (d > 0 ? 1 : -1) * Math.min(Math.abs(d), q.turn);
+            var tx = 0, ty = 0, f = up ? q.inr : Math.pow(q.inr, q.fric);
+            if (up) { tx = q.top * Math.cos(q.r); ty = q.top * Math.sin(q.r); }
+            q.vx = tx + (q.vx - tx) * f; q.vy = ty + (q.vy - ty) * f;
+          } else q.stun--;
+          q.x += q.vx; q.y += q.vy;
+        }
+        // n ticks at once, near enough (the lookahead's; the heading's end over
+        // the hop is the mean of where it was and is)
+        function hop(q, aim, up, n) {
+          var d = sd(aim, q.r), r0 = q.r;
+          if (Math.abs(d) < 5 * q.turn) q.r += d * (1 - Math.pow(.8, n)); else q.r += (d > 0 ? 1 : -1) * Math.min(Math.abs(d), q.turn * n);
+          var f = Math.pow(q.inr, up ? n : n * q.fric), a = (r0 + q.r) / 2, tx = up ? q.top * Math.cos(a) : 0, ty = up ? q.top * Math.sin(a) : 0, vx = q.vx, vy = q.vy;
+          q.vx = tx + (vx - tx) * f; q.vy = ty + (vy - ty) * f;
+          q.x += (vx + q.vx) / 2 * n; q.y += (vy + q.vy) / 2 * n;
+        }
+        function reach(S) { return S >= 100 ? 63 : S * (1 - Math.exp(-1)); }
+        // A rammer (Piranha) by the game's own alien physics: its nose turns
+        // .035 of the way to its target heading a tick, its speed closes on
+        // the dash's (240-300 against a ship's ~110: it can't be outrun, only
+        // stepped aside from, as it hardly turns once going). Where it is
+        // each `step` ticks, seen from me. `at`: as if it dashed at me now.
+        function ramTrack(a, me, n, step, at) {
+          var x = wr(a.x - me.x, me.half), y = wr(a.y - me.y, me.half), vx = a.vx, vy = a.vy, ar = a.r || 0, to = at ? Math.atan2(-y, -x) : a.tr != null ? a.tr : ar, v = a.dv || 1, f = a.inr || .944, out = [{ x: x, y: y }];
+          for (var j = 1; j <= n; j++) {
+            for (var c = 0; c < step; c++) { ar += sd(to, ar) * .035; vx = vx * f + v * Math.cos(ar) * (1 - f); vy = vy * f + v * Math.sin(ar) * (1 - f); x += vx; y += vy; }
+            out.push({ x: x, y: y });
+          }
+          return out;
+        }
+        // Where to point to hit something moving on straight (per-tick speeds):
+        // the shot slows as it goes, S(1 - e^(-t/2)), and carries k of ours.
+        function lead(me, t, S, k) {
+          var life = S >= 100 ? -2 * Math.log(1 - 63 / S) : 2, x0 = wr(t.x - me.x, me.half), y0 = wr(t.y - me.y, me.half), last = null;
+          for (var i = 1; i / 60 <= life; i++) {
+            var x = x0 + (t.vx - k * me.vx) * i, y = y0 + (t.vy - k * me.vy) * i, d = hy(x, y);
+            last = { a: Math.atan2(y, x), t: i / 60, d: d, hit: false };
+            if (d - t.rad * .6 <= S * (1 - Math.exp(-i / 120))) { last.hit = true; return last; }
+          }
+          return last || { a: Math.atan2(y0, x0), t: 0, d: hy(x0, y0), hit: false };
+        }
+        // the tuned numbers (searched for in the simulator): ttd / burst / give
+        // are when it breaks off, back / esc the shield it returns at; keep = share of
+        // each alien's distance; thr / bolt = how much aliens near and shots
+        // count; nose = keeping the gun on it; cone = share of its size fired at
+        var TU = { ttd: 5.05, burst: 1.6, give: 0.0844, back: 0.677, keep: 1.47, thr: 0.0682, bolt: 6.06, nose: 0.055, cone: 0.857, mine: 27.7, rocks: 43.8, early: 0, full: 0.782, kite: 0.518, gem: 1.32, pull: 0.00956, thrA: 0.174, rng: 29.7, bw: 0.248, esc: 0.311, sure: 20, ram: 2.5, ramKeep: 1.47, ramNose: 2.5, stall: 4, fight: 20 };
+        function create() { return { state: "START", target: null, away: false, aim: null, up: false, n: 0, why: "" }; }
+        // How much an alien can hurt from where it is (its damage a second,
+        // against what we have left), and the energy it takes to kill it.
+        function weigh(a) {
+          var K = kind(a.code);
+          a.K = K; a.dps = lv(K.dmg, a.lv) * lv(K.rate, a.lv) + (K.ram ? lv(K.ram, a.lv) : 0); a.keep = lv(K.keep, a.lv);
+          a.big = lv(K.hp, a.lv) >= 1000;
+        }
+        function tick(B, I) {
+          var me = I.me, half = I.half, S = I.gun.S, k = I.gun.k, i, j, c;
+          me.half = half; B.n++;
+          var hp = me.shield / Math.max(1, me.shieldMax), pool = me.shield + me.gems;   // (at no shield, gems take the hits)
+          var aliens = I.aliens, near = 0, dps = 0, nearest = 1e9;
+          for (i = 0; i < aliens.length; i++) {
+            var a = aliens[i]; weigh(a);
+            a.d = hy(wr(a.x - me.x, half), wr(a.y - me.y, half));
+            if (a.d < nearest) nearest = a.d;
+            if (a.d < 70) { near++; dps += a.dps; }
+          }
+          // ---- fall back ----
+          // No shield is fine while there are gems: they take the hits. So it
+          // goes by life = shield + gems, how fast that is lost and how fast
+          // gems and shield come back. It breaks off only when it would be
+          // dead in `ttd` seconds at this rate, when one more burst could kill
+          // it, or when the gems lost since the shield went have cost it more
+          // than `give` of the next upgrade and are still going.
+          var life = me.shield + me.gems, dt = B.at ? Math.min(.5, Math.max(.001, (I.now - B.at) / 1000)) : .05, bare = hp < .08;
+          if (B.life == null || B.tier !== me.tier) { B.loss = B.gain = 0; B.peak = me.gems; }
+          else {
+            // (a drop in gems with the shield up is something bought, not a hit)
+            var dg = me.gems - B.gems, ds = me.shield - B.sh, lost = Math.max(0, -ds) + (bare ? Math.max(0, -dg) : 0), won = Math.max(0, ds) + Math.max(0, dg);
+            B.loss += (lost / dt - B.loss) * Math.min(1, dt / 3); B.gain += (won / dt - B.gain) * Math.min(1, dt / 5);
+          }
+          B.at = I.now; B.tier = me.tier; B.gems = me.gems; B.sh = me.shield; B.life = life;
+          if (!bare || me.gems > B.peak) B.peak = me.gems;
+          var net = B.loss - B.gain, ttd = net > .5 ? life / net : 99, burst = Math.min(dps, 150) * TU.burst + 12, gone = B.peak - me.gems;
+          if (near && (ttd < TU.ttd || life < burst || bare && I.grow && !(I.now < B.brave) && net > 0 && gone > TU.give * me.gemCap)) {
+            if (!B.away) { B.peak = me.gems; B.away = true; B.awayAt = I.now; B.awayHp = hp; }
+          }
+          // (running from something faster gets nowhere, with the energy bar
+          // full: after `stall` s without the shield coming back, and with life to
+          // spare, it turns on what follows it, gems lost or not, for `fight` s)
+          if (B.away && I.now - B.awayAt > TU.stall * 1000) {
+            if (hp < B.awayHp + .12 && nearest < 60 && life > burst * 1.3 && ttd > TU.ttd) { B.away = false; B.brave = I.now + TU.fight * 1000; }
+            else { B.awayAt = I.now; B.awayHp = hp; }
+          }
+
+          if (B.away && (hp > TU.back || life > burst * 1.6 && ttd > TU.ttd * 2 && hp > TU.esc || hp > TU.esc && nearest > 75)) B.away = false;
+          // ---- what to go for ----
+          // Aliens by distance, ones that can't be killed in reasonable time
+          // left for last; else a rock for its gems; else the wave's list.
+          var tgt = null, best = 1e9, power = Math.max(8, me.regen);
+          for (i = 0; i < aliens.length; i++) {
+            a = aliens[i];
+            var secs = a.hp / power, sc = a.d - a.K.pri + Math.min(60, secs * (me.tier >= 6 ? .5 : 1.5)) - (a.id === B.target ? 14 : 0);
+            if (a.d > 110) continue;
+            if (sc < best) { best = sc; tgt = a; }
+          }
+          var hard = tgt && tgt.big && me.tier < 5, rock = null, rb = 1e9;
+          for (i = 0; i < I.rocks.length; i++) {
+            var rk = I.rocks[i]; rk.d = hy(wr(rk.x - me.x, half), wr(rk.y - me.y, half));
+            var rs = rk.d + rk.rad * 1.2 - (-1 - rk.id === B.target ? 10 : 0);
+            if (rk.d < 90 && rs < rb) { rb = rs; rock = rk; }
+          }
+          var goal = null, keep = 0, state;
+          if (B.away) state = "RECOVER";
+          else if (tgt && !(rock && (hard || rb < tgt.d + (me.tier < 4 && me.gems < me.gemCap ? TU.rocks : 0) - TU.mine))) { state = "FIGHT"; keep = tgt.keep * (tgt.K.ram ? TU.ramKeep : TU.keep); }
+          else if (rock) { state = "MINE"; tgt = rock; keep = 16 + rock.rad; }
+          else {
+            tgt = null; state = "WAIT";
+            // (a small ship goes for the rocks first, a big one for the aliens)
+            var fb = 1e9;
+            for (i = 0; i < I.far.length; i++) {
+              var f = I.far[i], fd = hy(wr(f.x - me.x, half), wr(f.y - me.y, half)), fs = fd + ((f.rock ? me.tier >= 4 : me.tier < 4) ? 150 : 0);
+              if (fs < fb) { fb = fs; goal = f; }
+            }
+            if (goal) state = goal.rock ? "TO ROCKS" : "TO ALIENS";
+          }
+          // The next wave comes once this one's aliens and rocks are gone: with
+          // no alien left it clears the rocks across the map, whatever its
+          // gems, and before the last one it waits for its shield.
+          if (I.left === 0 && !aliens.length && !B.away && I.wave > 0) {
+            var last = I.rocksLeft <= 1;
+            if (last && hp < .9 && !(B.holdAt && I.now - B.holdAt > 40000)) { if (!B.holdAt) B.holdAt = I.now; state = "READY UP"; if (tgt === rock) tgt = null; mining = false; keep = 0; goal = null; }
+            else if (rock || goal) state = "CLEAR ROCKS";
+          } else B.holdAt = 0;
+          B.target = tgt ? (tgt === rock ? -1 - tgt.id : tgt.id) : null;
+          // (falling back, the energy still refills: it shoots what it can from
+          // there, the nearest alien, or a rock when none is close)
+          var mining = false;
+          if (B.away) {
+            var na = aliens.length ? aliens.reduce(function(p, q) { return q.d < p.d ? q : p; }) : null;
+            tgt = na && na.d < reach(S) + 5 ? na : rock || na;
+            if (tgt === rock) keep = rock ? 16 + rock.rad : 0;
+          }
+          mining = !!rock && tgt === rock;
+                    var sol = tgt ? lead(me, tgt, S, k) : null, R = reach(S);
+          // ---- loose gems and pickups in sight ----
+          var full = me.gems >= me.gemCap, gems = [];
+          if (!full) I.gems.forEach(function(g) { var d = hy(wr(g.x - me.x, half), wr(g.y - me.y, half)); if (d < 60) gems.push({ x: g.x, y: g.y, v: Math.min(20, g.v), d: d }); });
+          I.picks.forEach(function(g) { var d = hy(wr(g.x - me.x, half), wr(g.y - me.y, half)); if (d < 70) gems.push({ x: g.x, y: g.y, v: 25, d: d }); });
+          gems.sort(function(p, q) { return p.d - q.d; }); gems = gems.slice(0, 10);
+          // ---- the choices ----
+          var heads = [], N = 12;
+          for (i = 0; i < N; i++) heads.push(i / N * 2 * PI);
+          if (sol) heads.push(sol.a);
+          if (gems[0]) heads.push(Math.atan2(wr(gems[0].y - me.y, half), wr(gems[0].x - me.x, half)));
+          if (gems[1]) heads.push(Math.atan2(wr(gems[1].y - me.y, half), wr(gems[1].x - me.x, half)));
+          if (goal) heads.push(Math.atan2(wr(goal.y - me.y, half), wr(goal.x - me.x, half)));
+          if (B.aim != null) heads.push(B.aim);
+          // where everything will be, every 4 ticks
+          var STEP = 5, M = 14, ms = I.bolts, bx = [], ths = [], rks = [];
+          for (i = 0; i < ms.length; i++) {
+            var L = ms[i], pts = [];
+            var fl = L.S >= 100 ? -2 * Math.log(1 - 63 / L.S) : 2;
+            for (j = 0; j <= M; j++) {
+              var age = L.age + j * STEP / 60;
+              if (age > fl + .05) break;
+              var D = L.S * (1 - Math.exp(-Math.max(0, age) / 2));
+              pts.push({ x: wr(L.x + Math.cos(L.a) * D + 60 * L.vx * age - me.x, half), y: wr(L.y + Math.sin(L.a) * D + 60 * L.vy * age - me.y, half) });
+            }
+            // (only shots that can come near in that time)
+            var nr = 1e9; for (j = 0; j < pts.length; j++) nr = Math.min(nr, hy(pts[j].x, pts[j].y) - j * STEP * Math.max(me.top, hy(me.vx, me.vy)));
+            if (pts.length > 1 && nr < me.rad + 6) bx.push({ p: pts, r: L.r || .4, dmg: L.dmg });
+          }
+          aliens.slice().sort(function(p, q) { return p.d - p.dps * .1 - q.d + q.dps * .1; }).slice(0, 8).forEach(function(a) { if (a.d < 80) ths.push({ x: wr(a.x - me.x, half), y: wr(a.y - me.y, half), vx: a.vx, vy: a.vy, rad: a.rad, w: Math.min(3, .4 + a.dps / Math.max(60, pool) * 6), ram: !!a.K.ram, hit: Math.min(3, .8 + a.rad * .12) }); });
+          // (rammers: the dash under way, and the one that could start now)
+          var rams = [], ramIn = false;
+          aliens.forEach(function(a) {
+            if (!a.K.ram || a.d > (a.dash ? 95 : 55)) return;
+            var tk = ramTrack(a, me, M, STEP, !a.dash);
+            rams.push({ p: tk, rad: a.rad, w: a.dash ? TU.ram : TU.ram * .22 });
+            if (a.dash) for (var z = 0; z < tk.length; z++) if (hy(tk[z].x - me.vx * z * STEP, tk[z].y - me.vy * z * STEP) < a.rad + me.rad + 4) ramIn = true;
+          });
+          for (i = 0; i < I.rocks.length; i++) { rk = I.rocks[i]; var rx = wr(rk.x - me.x, half), ry = wr(rk.y - me.y, half); if (hy(rx, ry) < 30 + rk.rad) rks.push({ x: rx, y: ry, vx: rk.vx, vy: rk.vy, rad: rk.rad }); }
+          var tx0 = tgt ? wr(tgt.x - me.x, half) : 0, ty0 = tgt ? wr(tgt.y - me.y, half) : 0, off = sol ? sd(sol.a, Math.atan2(ty0, tx0)) : 0;
+          var loaded = me.gen >= Math.min(I.gun.cost, me.genMax * .6), bc = 1e9, pick = null, least = 1e9;
+          for (var h = 0; h < heads.length; h++) for (var u = 0; u < 2; u++) {
+            var q = { x: 0, y: 0, vx: me.vx, vy: me.vy, r: me.r, stun: me.stun || 0, top: me.top, inr: me.inr, turn: me.turn, fric: me.fric };
+            var cost = 0, dmg = 0, got = {}, hitB = {}, px = 0, py = 0, w = 1;
+            for (j = 1; j <= M; j++) {
+              if (q.stun > 0) for (c = 0; c < STEP; c++) phys(q, heads[h], !!u); else hop(q, heads[h], !!u, STEP);
+              w = 1 - j / M * .5;
+              // shots: the closest they pass between two looks
+              for (i = 0; i < bx.length; i++) {
+                if (hitB[i]) continue;
+                var P = bx[i].p; if (j >= P.length) continue;
+                var ax = P[j - 1].x - px, ay = P[j - 1].y - py, ex = P[j].x - q.x - ax, ey = P[j].y - q.y - ay, ee = ex * ex + ey * ey, tt = ee > 0 ? Math.max(0, Math.min(1, -(ax * ex + ay * ey) / ee)) : 0;
+                var gap = hy(ax + ex * tt, ay + ey * tt) - me.rad - bx[i].r;
+                if (gap < 0) { hitB[i] = 1; if (j * STEP <= TU.sure && gap < -.25 * me.rad) dmg += bx[i].dmg; cost += w * (TU.bw + bx[i].dmg / Math.max(25, pool) * TU.bolt); }
+                else if (gap < 1.2) cost += w * .05 * (1.2 - gap);
+              }
+              for (i = 0; i < ths.length; i++) {
+                var T = ths[i], n = j * STEP, dd = hy(T.x + T.vx * n - q.x, T.y + T.vy * n - q.y) - T.rad - me.rad;
+                if (dd < 1.5) cost += w * T.hit * .6; else cost += w * T.w * (B.away ? TU.thrA : TU.thr) * Math.exp(-dd / ((T.ram ? 1.45 : 1) * TU.rng));
+              }
+              for (i = 0; i < rams.length; i++) {
+                if (hitB["r" + i]) continue;
+                var A0 = rams[i].p[j - 1], A1 = rams[i].p[j], ox = A0.x - px, oy = A0.y - py, qx = A1.x - q.x - ox, qy = A1.y - q.y - oy, qq = qx * qx + qy * qy, tq = qq > 0 ? Math.max(0, Math.min(1, -(ox * qx + oy * qy) / qq)) : 0;
+                var gp = hy(ox + qx * tq, oy + qy * tq) - rams[i].rad - me.rad;
+                if (gp < 1) { hitB["r" + i] = 1; cost += w * rams[i].w; } else if (gp < 5) cost += w * rams[i].w * .06 * (5 - gp) / 4;
+              }
+              for (i = 0; i < rks.length; i++) {
+                var K2 = rks[i], rd = hy(K2.x + K2.vx * j * STEP - q.x, K2.y + K2.vy * j * STEP - q.y) - K2.rad - me.rad;
+                if (rd < 1.5) cost += w * .5;
+              }
+              if (tgt) {
+                var gx = tx0 + tgt.vx * j * STEP - q.x, gy = ty0 + tgt.vy * j * STEP - q.y, gd = hy(gx, gy);
+                var out = (gd - keep) / keep; if (!B.away || mining) cost += (B.away ? .5 : 1) * w * .05 * Math.min(4, out > 0 ? out * out * 1.6 + out * .4 : out * out * 1.4);
+                // the nose on the shot while there's energy for it
+                if (loaded && j <= 10 && gd < R + 6) { var ne = Math.abs(sd(q.r, Math.atan2(gy, gx) + off));   var nw = (1 + TU.full * me.gen / me.genMax) * (B.away ? TU.kite : 1) * (tgt.K && tgt.K.ram ? TU.ramNose : 1); if (ne < .12) cost -= TU.nose * nw; else if (ne < 1.5) cost -= TU.nose * .35 * (1.5 - ne) / 1.5 * nw; }
+              }
+              for (i = 0; i < gems.length; i++) if (!got[i] && hy(wr(gems[i].x - me.x, half) - q.x, wr(gems[i].y - me.y, half) - q.y) < me.rad + 2) { got[i] = 1; cost -= TU.gem * w * (.12 + .035 * gems[i].v) * (B.away ? .5 : 1); }
+              px = q.x; py = q.y;
+            }
+            // nearer the closest gems, or the place to go
+            if (gems.length && (!tgt || mining || tgt.d > 26 || B.away)) for (i = 0; i < Math.min(3, gems.length); i++) if (!got[i]) cost += TU.pull * hy(wr(gems[i].x - me.x, half) - q.x, wr(gems[i].y - me.y, half) - q.y) / (i + 1) * (B.away ? .3 : 1);
+            if (goal) cost += .02 * hy(wr(goal.x - me.x, half) - q.x, wr(goal.y - me.y, half) - q.y);
+            if ((state === "WAIT" || state === "READY UP") && u) cost += .1;
+            // (steady hands: no change of mind for nothing)
+            if (B.aim != null) cost += .05 * Math.abs(sd(heads[h], B.aim)) / PI + (!!u !== B.up ? .03 : 0);
+            if (dmg < least) least = dmg;
+            if (cost < bc) { bc = cost; pick = { a: heads[h], up: !!u, hits: Object.keys(hitB).length }; }
+          }
+          // ---- the nose, and the trigger ----
+          var aim = pick.a, fire = false, whom = null;
+          if (sol && Math.abs(sd(aim, sol.a)) < .3) aim = sol.a;
+          // it fires at whatever the nose is really on: the target, or any
+          // alien in line (rocks only when they're the target)
+          (tgt ? aliens.concat(mining ? [tgt] : []) : aliens).forEach(function(o) {
+            if (fire || o.d > R + o.rad) return;
+            var s = lead(me, o, S, k);
+            if (s.hit && Math.abs(sd(me.r, s.a)) < Math.atan2(o.rad * TU.cone + .4, s.d)) { fire = true; whom = o; }
+          });
+          if (ramIn) state = "SIDESTEP";
+          B.aim = pick.a; B.up = pick.up; B.state = state;
+          B.why = state === "FIGHT" ? tgt.K.name + " " + (1 + (tgt.lv || 0)) : state === "RECOVER" ? "shield " + Math.round(hp * 100) + "%, " + me.gems + " gems" : "";
+          return { aim: aim, up: pick.up, fire: fire, state: state, why: B.why, dodging: pick.hits, target: B.target, near: near,
+            // certain to die: every way out there is takes more than it has left
+            doomed: least >= pool && least > 0 };
+        }
+        // ---- ships and upgrades ----
+        // The way from one ship to another in the game's ship tree (`next` of
+        // each type): the ship to pick now, null when there's none.
+        function nextShip(types, from, to) {
+          if (from === to || !types[from]) return null;
+          var seen = {}, q = [[from, null]]; seen[from] = 1;
+          while (q.length) {
+            var it = q.shift(), nx = types[it[0]] && types[it[0]].next || [];
+            for (var i = 0; i < nx.length; i++) {
+              var c = nx[i]; if (seen[c]) continue; seen[c] = 1;
+              var first = it[1] || c;
+              if (c === to) return first;
+              q.push([c, first]);
+            }
+          }
+          return null;
+        }
+        // Stats, in the order that wins this mode. A shot costs its damage in
+        // energy, so over a wave the damage done is the energy regained: that
+        // first, then staying alive, then shot speed, then the burst.
+        // (0 shield, 1 shield regen, 2 energy, 3 energy regen, 4 damage,
+        // 5 shot speed, 6 ship speed, 7 agility)
+        var ORDER = [3, 0, 1, 5, 2, 4, 7, 6];
+        function nextStat(levels, max) {
+          for (var half = 1; half <= 2; half++) for (var i = 0; i < ORDER.length; i++) if ((levels[ORDER[i]] || 0) < Math.ceil(max * half / 2)) return ORDER[i];
+          return null;
+        }
+        return { create: create, tick: tick, phys: phys, lead: lead, kind: kind, lv: lv, nextShip: nextShip, nextStat: nextStat, AL: AL, TU: TU };
+      })();
+      /*}INVCORE*/
+      // ---- Invasion Pilot ----
+      // Plays Invasion for you, solo, up to the Condor (or the ship you pick):
+      // mines and fights for gems, upgrades, buys stats, dodges, falls back to
+      // recover, presses the game's own Continue button after a death. The
+      // decisions are InvCore's (above); this part reads the game and presses
+      // the keys. It never plays a run that could be ranked: with it on, the
+      // game is joined without your ECP key (the public Invasion rankings are
+      // an ECP perk), and in a run joined with one it stays off.
+      var IV_KEY = "STUDIO_inv", IV = { on: false, active: false, why: "off", out: null, B: null, I: null, readout: true, ctl: null, wave: 0, left: 0, far: [], farAt: 0, runs: null, upAt: 0, statAt: 0, wpAt: 0, btnAt: 0, n: 0, ship: 604, warned: false, lastT: 0, keyed: false, next: null, levels: null };
+      try { var ivs = JSON.parse(localStorage.getItem(IV_KEY) || "{}"); if (ivs.readout === false) IV.readout = false; if (ivs.warned) IV.warned = true; if (+ivs.ship > 100) IV.ship = +ivs.ship; } catch (e) {}
+      IV.pressed = {};
+      window.__synInv = IV;
+      IV.core = InvCore;
+      function ivSave() { try { localStorage.setItem(IV_KEY, JSON.stringify({ readout: IV.readout, warned: IV.warned, ship: IV.ship })); } catch (e) {} }
+      function ivMode() { var g = getGS(), w = window.__synWelcome; return g && g.mode && g.mode.id === "invasion" || !!(w && w.data && w.data.mode && w.data.mode.id === "invasion" && inGame()); }
+      // the join request, on its way out: see above. (Kept: whether this run
+      // was joined with a key.)
+      window.__synInvJoin = function(d) {
+        if (d.indexOf('"ojct:4"') === -1) return d;
+        var j; try { j = JSON.parse(d); } catch (e) { return d; }
+        if (!j || !j.data || !("mode" in j.data)) return d;
+        // (a custom game's own mode isn't known yet: the game sends "survival")
+        if (IV.on && (j.data.mode === "invasion" || j.data.preferred)) { j.data.ecp_key = null; j.data.steamid = null; }
+        IV.keyed = !!(j.data.ecp_key || j.data.steamid);
+        return IV.on ? JSON.stringify(j) : d;
+      };
+      // the wave packet (opcode 206): the wave, and where every rock and alien is
+      window.__synInvWave = function(b) {
+        if (b.length < 10) return;
+        var dv = new DataView(b.buffer, b.byteOffset, b.byteLength), nr = dv.getUint16(6, true), na = dv.getUint16(8, true), H = _aegisMapHalf || 0, far = [];
+        for (var i = 0, o = 10; i < nr + na && o + 5 <= b.length; i++, o += 5) far.push({ x: dv.getInt8(o + 3) / 128 * H, y: dv.getInt8(o + 4) / 128 * H, rock: i < nr });
+        IV.wave = b[1]; IV.left = na; IV.rocksLeft = nr; IV.far = far; IV.farAt = Date.now();
+      };
+      var IV_RAD = {};
+      function ivAlienRad(a) {
+        var k = a.code + ":" + a.level;
+        if (IV_RAD[k]) return IV_RAD[k];
+        var sh = a.type && a.type.shape, sc = a.getSpec ? +a.getSpec("scale") || 1 : 1, r = Array.isArray(sh) && sh.length ? sh.reduce(function(p, q) { return p + +q; }, 0) / sh.length * sc : 4;
+        return (IV_RAD[k] = Math.max(1, r));
+      }
+      // something moving on straight from its last state to when our word lands
+      function ivAt(o, vx, vy, H) { return { x: o.x + vx * H * 60, y: o.y + vy * H * 60 }; }
+      function ivTick(now) {
+        IV.active = false;
+        if (!inGame()) { IV.why = "not in a match"; return null; }
+        if (!ivMode()) { IV.why = "this isn't Invasion"; return null; }
+        if (IV.keyed) { IV.why = "this run counts for the rankings: rejoin with the pilot on"; return null; }
+        var W = duWorld(), mid = myId(), ms = mid != null ? _synStat[mid] : null;
+        if (!W) { IV.why = "reading the game"; return null; }
+        if (!ms || !ms.alive) { IV.why = "waiting to respawn"; IV.B = null; ivRespawn(now); return null; }
+        var mc = duCtlById(W, mid) || W.me, sp = duSpec(mc, W.g);
+        if (!sp) { IV.why = "reading your ship"; return null; }
+        if (now - ms.ts > 1500) { IV.why = "no news from the server"; return null; }
+        if (!IV.B) IV.B = InvCore.create();
+        var H = lead(ms), q = duState(ms, sp, A.sentWord), pg = ping(), aliens = [], rocks = [], bolts = [], picks = [];
+        (W.w.aliens || []).forEach(function(a) {
+          if (!a || a.killed || typeof a.x !== "number") return;
+          var p = ivAt(a, a[GN.vx] || 0, a[GN.vy] || 0, pg / 1000);
+          aliens.push({ id: a.id, code: a.code, lv: a.level || 0, x: p.x, y: p.y, vx: a[GN.vx] || 0, vy: a[GN.vy] || 0, rad: ivAlienRad(a), r: a.r || 0, tr: a.target_r, dash: !!a.dashing, dv: a.dash_speed, inr: a[GN.inertia], hp: Math.max(1, (a.shield > 0 ? a.shield : 255) / 255 * (a.max_shield || 100)) });
+        });
+        (W.w[GN.rocks] || []).forEach(function(r) {
+          if (!r || r.killed || typeof r.x !== "number") return;
+          var p = ivAt(r, r[GN.vx] || 0, r[GN.vy] || 0, pg / 1000);
+          rocks.push({ id: r.id, x: p.x, y: p.y, vx: r[GN.vx] || 0, vy: r[GN.vy] || 0, rad: Math.max(1.5, (r.model_size || r.size || 30) / 10) });
+        });
+        var cl = W.sc[GN.gems] && W.sc[GN.gems].collectibles;
+        for (var k in W.sc) { if (cl) break; var v = W.sc[k]; if (v && typeof v === "object" && Array.isArray(v.collectibles)) cl = v.collectibles; }
+        (cl || []).forEach(function(c) { if (c && typeof c.x === "number" && !(c.eat_time > 0)) picks.push({ x: c.x, y: c.y }); });
+        DG.inc.forEach(function(L) {
+          var ow = _synLaserOwner[L.id];
+          if (L.dmg >= 1 && !(ow && ow[0] !== 0)) bolts.push({ x: L.x, y: L.y, a: L.a, S: L.S, vx: L.vx, vy: L.vy, age: (now + pg / 2 - L.t0) / 1000, dmg: L.dmg, r: L.r || .4 });
+        });
+        var gen = Math.min(sp.genMax, (ms.gen || 0) + sp.regen * Math.max(0, now - ms.ts) / 1000), T = mc.type || mc.instance && mc.instance.type || {}, tier = T.level || Math.floor(ms.code / 100);
+        var S = A.speed > 10 ? A.speed : sp.S;
+        IV.I = { now: now, grow: ms.code !== IV.ship, half: _aegisMapHalf || 1e9, me: { x: q.x, y: q.y, vx: q.vx, vy: q.vy, r: q.r, stun: q.stun, top: sp.top, inr: sp.inr, turn: sp.turn, fric: sp.fric || 1, rad: sp.rad,
+            shield: ms.shield, shieldMax: sp.shieldMax, gen: gen, genMax: sp.genMax, regen: sp.regen, gems: ms.crystals || 0, gemCap: tier * tier * 20, tier: tier },
+          gun: { S: S, k: A.k > 0 ? A.k : 1, cost: sp.cost }, aliens: aliens, rocks: rocks, gems: duGems(W, H), picks: picks, bolts: bolts, wave: IV.wave, left: IV.left, rocksLeft: IV.rocksLeft, far: now - IV.farAt < 6000 ? IV.far : [] };
+        var out = InvCore.tick(IV.B, IV.I);
+        IV.active = true; IV.pressed = {}; IV.out = out; IV.why = out.state; IV.n++; IV.mine = sp; IV.tier = tier;
+        ivBuy(now, W, ms, T, tier, out.doomed);
+        // (missiles, torpedoes and mines picked up on the way go on the big ones)
+        if (now - IV.wpAt > 1500) { IV.wpAt = now; var tg = aliens.filter(function(a) { return a.id === out.target; })[0]; if (tg && tg.hp >= 300 && tg.d < 45 && out.fire) try { fireAll(); } catch (e) {} }
+        return out;
+      }
+      // The ship, then its stats, then lives; each through the game's own
+      // buttons and messages, at most one a second. The server decides.
+      function ivBuy(now, W, ms, T, tier, doomed) {
+        // (certain to die, what's aboard would be lost: it's spent at once, on
+        // the ship when the bar is full, else on stats)
+        if (now - IV.upAt < (doomed ? 90 : 1200)) return;
+        IV.upAt = now;
+        var g = W.g, gems = ms.crystals || 0, cap = tier * tier * 20, reg = typeReg(g), lv = [], next = null;
+        for (var i = 0; i < 8; i++) lv.push(ms.lv != null ? ms.lv >>> 4 * i & 15 : 0);
+        IV.levels = lv;
+        if (reg && ms.code !== IV.ship) {
+          var types = {};
+          reg.types.forEach(function(t) { if (t && t.code) { var nx = null; try { nx = typeof reg.next === "function" ? reg.next(t) : null; } catch (e) {} types[t.code] = { next: (nx || []).filter(Boolean).map(function(x) { return x.code; }) }; } });
+          next = InvCore.nextShip(types, ms.code, IV.ship);
+        }
+        IV.next = next;
+        var P = upgradePanel(g, hudOf(g));
+        if (next && !(doomed && gems < cap)) {
+          if (gems < cap || g.mode.shipCanUpgrade && g.mode.shipCanUpgrade() === false || !P) return;
+          var b = P.buttons.filter(function(x) { return x && x.type && x.type.code === next && typeof x.buttonPressed === "function"; })[0];
+          if (b) { b.buttonPressed(); hkToast(shipName(next), "Invasion Pilot"); IV.upAt = now + 2500; }
+          return;
+        }
+        // (gems stand in for shield when it's gone: some always stay aboard)
+        if (!doomed && IV.out && IV.out.near && ms.shield < IV.mine.shieldMax * .3) return;
+        var st = InvCore.nextStat(lv, tier), A2 = gameAct();
+        if (st != null && gems >= 5 * tier + (doomed ? 0 : 60)) { if (A2 && typeof A2.snd.upgradeSpec === "function") A2.snd.upgradeSpec(st); else if (_aegisWS && _aegisWS.readyState === 1) _aegisWS.send(JSON.stringify({ name: "upgrade_spec", data: st })); return; }
+        if (st == null && gems >= cap && P && g.mode.shipCanBuyLife && g.mode.shipCanBuyLife() && A2 && typeof A2.snd.buyLife === "function") { A2.snd.buyLife(); hkToast("Extra life", "Invasion Pilot"); IV.upAt = now + 3000; }
+      }
+      // back in after a death: the game's own Continue, then Respawn, each once
+      // the game shows it (its own wait is left alone, whatever Fast respawn
+      // says). Continue is pressed once: again would start its fade over.
+      function ivRespawn(now) {
+        if (now - IV.btnAt < 700) return;
+        IV.btnAt = now;
+        var ids = ["respawn_btn", "continue_btn"];
+        for (var i = 0; i < 2; i++) {
+          var bs = document.querySelectorAll("#" + ids[i]);
+          for (var n = 0; n < bs.length; n++) {
+            var b = bs[n], r = b.getBoundingClientRect(), op = 1;
+            for (var e = b; e && e.nodeType === 1; e = e.parentElement) op *= +getComputedStyle(e).opacity;
+            if (!(r.width > 4 && r.height > 4) || op < .6 || getComputedStyle(b).visibility === "hidden" || b.disabled || now - (IV.pressed[ids[i]] || 0) < 8000) continue;
+            IV.pressed[ids[i]] = now; b.click(); return;
+          }
+        }
+      }
+      IV.frame = function(now) {
+        if (now - IV.lastT < 30 && now >= IV.lastT) return;
+        IV.lastT = now;
+        var out = null;
+        try { out = ivTick(now); } catch (e) { IV.why = "error: " + (e && e.message || e); out = null; }
+        var P = window.__synPilot;
+        if (!P || !P.inv) P = window.__synPilot = { inv: true, on: false, alive: false, ctl: null, aim: false, fight: null };
+        IV.ctl = out ? (Math.round(out.aim * 180 / Math.PI) % 360 + 360) % 360 + (out.up ? 4096 : 0) + (out.fire ? 8192 : 0) : null;
+        P.on = P.alive = out != null; P.ctl = IV.ctl;
+      };
+      IV.set = function(on) {
+        on = !!on;
+        if (on === IV.on) return;
+        if (on && !IV.warned) { ivConfirm(); return; }
+        IV.on = on; IV.B = null; IV.active = false; IV.ctl = null;
+        if (on && DU.on) DU.set(false);
+        if (!on && window.__synPilot && window.__synPilot.inv) { window.__synPilot.on = window.__synPilot.alive = false; window.__synPilot.ctl = null; }
+        hkToast(on ? "On: it plays Invasion for you" : "Off: the ship is yours", "Invasion Pilot");
+        IV.changed && IV.changed();
+      };
+      IV.toggle = function() { IV.set(!IV.on); };
+      IV.setReadout = function(v) { IV.readout = !!v; ivSave(); };
+      IV.setShip = function(c) { IV.ship = +c || 604; ivSave(); };
+      function ivConfirm() {
+        duStyle();
+        if (document.getElementById("syn-duel-warn")) return;
+        var d = document.createElement("div");
+        d.id = "syn-duel-warn";
+        d.innerHTML = '<div class="box"><div class="in"><h3>INVASION PILOT PLAYS FOR YOU</h3>' +
+          "It flies, shoots, upgrades and comes back after a death by itself until you switch it off (\\ panel, Combat, or its hotkey).<br><br>" +
+          "Its runs aren't ranked: turn it on before you join, and the game is joined without your ECP key, so your badge and finish don't show in that match and nothing goes on the public Invasion rankings. In a run you joined with your ECP it stays off." +
+          '<div class="bt"><button class="no">CANCEL</button><button class="go">TURN ON</button></div></div></div>';
+        document.body.appendChild(d);
+        d.querySelector(".no").onclick = function() { d.remove(); IV.changed && IV.changed(); };
+        d.querySelector(".go").onclick = function() { d.remove(); IV.warned = true; ivSave(); IV.set(true); };
+      }
+      var ivRo = null, ivRoAt = 0;
+      function ivReadout(now) {
+        if (now - ivRoAt < 150) return;
+        ivRoAt = now;
+        if (!(IV.on && IV.readout && inGame())) { if (ivRo) ivRo.style.display = "none"; return; }
+        duStyle();
+        if (!ivRo) { ivRo = document.createElement("div"); ivRo.id = "syn-inv-ro"; ivRo.className = "syn-pilot-ro"; ivRo.innerHTML = '<div class="in"></div>'; document.body.appendChild(ivRo); }
+        ivRo.style.display = "block";
+        var o = IV.out, I = IV.I, row = function(k, v) { return '<div class="row"><span class="k">' + k + "</span><span>" + esc2(v) + "</span></div>"; }, h = '<div class="hd"><span>INVASION PILOT</span>';
+        if (!IV.active || !o || !I) h += '<span class="st ' + (IV.keyed ? "warn" : "dim") + '">IDLE</span></div>' + row("WHY", IV.why);
+        else {
+          h += '<span class="st ' + (o.state === "FIGHT" ? "hot" : o.state === "RECOVER" ? "warn" : "") + '">' + o.state + "</span></div>";
+          if (o.why) h += row("TARGET", o.why);
+          h += row("WAVE", (IV.wave || "waiting") + " · " + IV.left + " aliens, " + (IV.rocksLeft || 0) + " rocks left");
+          h += row("SHIELD", Math.round(I.me.shield) + " / " + Math.round(I.me.shieldMax));
+          h += row("GEMS", I.me.gems + " / " + I.me.gemCap);
+          h += row("SHIP", IV.mine.name + (IV.next ? " → " + shipName(IV.next) : IV.levels ? " · stats " + IV.levels.join("") : ""));
+        }
+        ivRo.firstChild.innerHTML = h;
+      }
+      (function ivLoop() { requestAnimationFrame(ivLoop); ivReadout(Date.now()); })();
       function pilotFight() { var P = window.__synPilot; A.forceLock = P && P.on && P.alive && P.aim && P.fight != null ? P.fight : null; }
       // Called by the socket hook with every control message the game sends.
       window.__synAimRewrite = function(d, ws) {
@@ -7827,7 +8420,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           return;
         }
         if (DU.on) DU.frame(Date.now());
-        var duel = duelWord() != null && pilotWord() == null;
+        if (IV.on) IV.frame(Date.now());
+        var duel = duelWord() != null && pilotWord() == null || IV.on;
         var dodgeOn = C.dodge && (DG.plan || DG.inc.length || inGame()) || C.kb && (KB.plan || inGame());
         if (A.flags == null && !pilotWord() && !duel && !dodgeOn && A.sentWord == null) return;
         if (!inGame()) { A.keyHeld = false; A.lock = null; }
@@ -8152,7 +8746,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         try {
           var scr = g.display && g.display.screen;
           if (!scr) return null;
-          var hud = scr.aa7yfY && typeof scr.aa7yfY.showWeaponStore === "function" ? scr.aa7yfY : null;
+          var hud = scr[GN.hud] && typeof scr[GN.hud].showWeaponStore === "function" ? scr[GN.hud] : null;
           if (!hud) for (var k in scr) {
             try {
               var v = scr[k];
@@ -8162,7 +8756,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               }
             } catch (e) {}
           }
-          return hud && hud.MC9kLI && hud.MC9kLI.background;
+          return hud && hud[GN.radar] && hud[GN.radar].background;
         } catch (e) {
           return null;
         }
@@ -8199,7 +8793,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         if (!code) return null;
         if (iconUrls[code] !== undefined) return iconUrls[code];
         var url = null;
-        try { var cv = window.vlR94i && window.vlR94i.getShipIcon && window.vlR94i.getShipIcon(code); url = cv && cv.toDataURL ? cv.toDataURL() : null; } catch (e) {}
+        try { var cv = window[GN.Ship] && window[GN.Ship].getShipIcon && window[GN.Ship].getShipIcon(code); url = cv && cv.toDataURL ? cv.toDataURL() : null; } catch (e) {}
         if (url) iconUrls[code] = url;
         return url;
       }
@@ -8215,7 +8809,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         try {
           var scr = g.display && g.display.screen;
           if (!scr) return null;
-          var hud = scr.aa7yfY && typeof scr.aa7yfY.showWeaponStore === "function" ? scr.aa7yfY : null;
+          var hud = scr[GN.hud] && typeof scr[GN.hud].showWeaponStore === "function" ? scr[GN.hud] : null;
           if (!hud) for (var k in scr) {
             try {
               var v = scr[k];
@@ -8225,7 +8819,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               }
             } catch (e) {}
           }
-          return hud && hud.MC9kLI;
+          return hud && hud[GN.radar];
         } catch (e) {
           return null;
         }
@@ -8250,17 +8844,17 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       // travels, gliding smoothly to each new radar position the way the
       // game's dots do, its name above it.
       function hookDots(panel) {
-        var R = panel && (panel.pbO3DF || null);
-        if (!R) for (var k in panel) { var v = panel[k]; if (v && v.os7aPG && v.type && typeof v.WJ22c3 === "function") { R = v; break; } }
+        var R = panel && (panel[GN.dots] || null);
+        if (!R) for (var k in panel) { var v = panel[k]; if (v && v[GN.shown] && v.type && typeof v[GN.update] === "function") { R = v; break; } }
         if (!R || R.__synDots) return;
-        var orig = R.WJ22c3;
-        R.WJ22c3 = function() {
+        var orig = R[GN.update];
+        R[GN.update] = function() {
           var out = orig.apply(this, arguments);
           try {
-            if (featOn("radarzoom") && featOn("radarnames") && featOn("radaricons") && this.type && this.os7aPG) {
+            if (featOn("radarzoom") && featOn("radarnames") && featOn("radaricons") && this.type && this[GN.shown]) {
               var n = this.max_pindex || this.size;
-              for (var g = 1; g < n; g++) { var ty = this.type[g]; if (ty >= 1 && ty <= 3) this.os7aPG[g] = 0; }
-              var at = this.geometry && this.geometry.getAttribute("os7aPG"); if (at) at.needsUpdate = true;
+              for (var g = 1; g < n; g++) { var ty = this.type[g]; if (ty >= 1 && ty <= 3) this[GN.shown][g] = 0; }
+              var at = this.geometry && this.geometry.getAttribute(GN.shown); if (at) at.needsUpdate = true;
             }
           } catch (e) {}
           return out;
@@ -8281,9 +8875,9 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       // not as expected; the names then follow our own copy of the positions.
       var TIER_COL = [ "", "#c9d1d9", "#7ee787", "#56d4f5", "#7aa2ff", "#c08bff", "#ffa94d", "#ff5d73" ];
       function dotContacts(g, panel, zoom) {
-        var P = panel && panel.pbO3DF, U = P && P.material && P.material.uniforms, me = U && U.mypos && U.mypos.value, tu = U && U.T9v3b2;
+        var P = panel && panel[GN.dots], U = P && P.material && P.material.uniforms, me = U && U.mypos && U.mypos.value, tu = U && U[GN.clock];
         if (!P || !P.posmap || !(P.iteration >= 0) || !me || !tu || !(isFinite(me.x) && isFinite(me.y) && isFinite(tu.value))) return null;
-        var V = P.vertices, O = P.oldpos, T = P.type, TM = P.time, Z = P.os7aPG;
+        var V = P.vertices, O = P.oldpos, T = P.type, TM = P.time, Z = P[GN.shown];
         if (!V || !O || !T || !TM || !Z) return null;
         var n = Math.min(512, T.length, TM.length, Z.length, V.length / 3, O.length / 2), byPos = {}, i, k;
         for (i = 1; i < n; i++) {
@@ -8294,7 +8888,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         }
         var it = P.iteration - (g.mode && typeof g.mode.updateRadar === "function" ? 0 : 1), cnt = {}, id, r;
         for (id = 0; id < 256; id++) { r = P.posmap[id]; if (r && r.iteration === it) { k = r.x + "," + r.y; cnt[k] = (cnt[k] || 0) + 1; } }
-        var out = [], sc = U.RoN11m && U.RoN11m.value || 1;
+        var out = [], sc = U[GN.psize] && U[GN.psize].value || 1;
         function wrap(v) { return ((v + 1) % 2 + 2) % 2 - 1; }
         for (id = 0; id < 256; id++) {
           r = P.posmap[id];
@@ -8356,15 +8950,15 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             var g = getGS();
             if (!g || !g.mode) return;
             var panel = findRadarPanel(g);
-            if (!panel || !(panel.h9Pp3u > 0) || !(panel.c5wcOc > 0)) return;
+            if (!panel || !(panel[GN.w] > 0) || !(panel[GN.h] > 0)) return;
             hookDots(panel);
             var xf = getCanvasXform(g);
             if (!xf) {
               if (!_diagLogged) { _diagLogged = true; console.log("[Syndicate] Full Map Radar names: canvas transform unavailable — canvas found:" + !!document.querySelector("#canvaswrapper canvas") + " display.width:" + (g.display && g.display.width)); }
               return;
             }
-            var S = Math.min(panel.h9Pp3u, panel.c5wcOc);
-            C.g = g; C.panel = panel; C.xf = xf; C.S = S; C.cx = panel.px + panel.h9Pp3u - S / 2; C.cy = panel.OKHts8 + panel.c5wcOc - S / 2 - .15 * S;
+            var S = Math.min(panel[GN.w], panel[GN.h]);
+            C.g = g; C.panel = panel; C.xf = xf; C.S = S; C.cx = panel.px + panel[GN.w] - S / 2; C.cy = panel[GN.y] + panel[GN.h] - S / 2 - .15 * S;
             C.eff = window.__AEGIS_RADAR_UNIFORM__ && window.__AEGIS_RADAR_UNIFORM__.value || 1;
             C.mapHalf = _aegisMapHalf > 0 ? _aegisMapHalf : 400;
             var wm = window.__synWelcome && window.__synWelcome.data && window.__synWelcome.data.mode;
@@ -8493,6 +9087,23 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       '<div class="option" style="display:block;font-size:12px;opacity:.85" data-du-ship></div>' +
       row("Duel Pilot readout on screen", "data-du-ro", D.readout);
   }
+  // the Invasion Pilot: its switch, the ship it works up to, its readout
+  function ivRows(row) {
+    var V = window.__synInv;
+    if (!V) return "";
+    var ships = hkShipList().filter(function(x) { return x.tier >= 3; });
+    return row("Invasion Pilot (plays Invasion for you, solo; unranked)", "data-iv-on", V.on) +
+      '<div class="option">Invasion ship to work up to<select data-iv-ship style="' + SEL_CSS + '">' + ships.map(function(x) { return '<option value="' + x.code + '"' + (x.code === V.ship ? " selected" : "") + ">" + hkEsc(x.name) + " (T" + x.tier + ")</option>"; }).join("") + "</select></div>" +
+      row("Invasion Pilot readout on screen", "data-iv-ro", V.readout);
+  }
+  function ivBind(P) {
+    var V = window.__synInv, on = P.querySelector("[data-iv-on]"), sh = P.querySelector("[data-iv-ship]"), ro = P.querySelector("[data-iv-ro]");
+    if (!V || !on) return;
+    V.changed = function() { if (on.isConnected) on.checked = !!V.on; };
+    on.addEventListener("change", function() { V.set(on.checked); on.checked = !!V.on; });
+    if (sh) sh.addEventListener("change", function() { V.setShip(sh.value); });
+    if (ro) ro.addEventListener("change", function() { V.setReadout(ro.checked); });
+  }
   function duKindPick() { var v = LS("AEGIS_duel_kind"); return v === "NEW" || v === "LEGACY" ? v : "AUTO"; }
   function duBind(P) {
     var D = window.__synDuel, on = P.querySelector("[data-du-on]"), pk = P.querySelector("[data-du-pick]"), ro = P.querySelector("[data-du-ro]");
@@ -8522,6 +9133,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   }
   function hkBind(P) {
     duBind(P);
+    ivBind(P);
     function clash() {
       var el = P.querySelector("[data-hk-clash]"), seen = {}, dup = {};
       function add(k, who) { if (!k) return; k = k.length === 1 ? k.toLowerCase() : k; (seen[k] = seen[k] || []).push(who); if (seen[k].length > 1) dup[k] = 1; }
@@ -8641,6 +9253,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         '<div class="option">Aim Assist shoots<button type="button" data-ext-aimshots>' + aimShotsLabel() + "</button></div>" +
         r("dodge", "Dodge Assist (steers out of enemy shots)") +
         duRows(row) +
+        ivRows(row) +
         hkRows(row, sec);
     },
     bind: function(P) {

@@ -52,11 +52,13 @@ async function launch(o = {}) {
       if (o.onJson && j && j.name) o.onJson(j);
       if (j.name === 'ojct:4' && !joined) {
         joined = true;
-        ws.send(JSON.stringify({ name: 'welcome', data: { version: 92, seed: 4994, size: 800, systemid: 4242, region: 'Europe', mode: Object.assign({ id: 'survival', map_size: 200, max_level: 7, crystal_capacity: [20, 80, 180, 320, 500, 720, 980, 1280] }, o.mode || {}) } }));
+        ws.send(JSON.stringify({ name: 'welcome', data: { version: 92, seed: 4994, size: o.size || 800, systemid: 4242, region: 'Europe', mode: Object.assign({ id: 'survival', map_size: 200, max_level: 7, crystal_capacity: [20, 80, 180, 320, 500, 720, 980, 1280] }, o.mode || {}) } }));
         PLAYERS.forEach((n, i) => ws.send(JSON.stringify({ name: 'player_name', data: { id: i + 1, player_name: n, hue: (i * 40) % 360, friendly: i % 2, custom: o.custom ? o.custom(i) : o.finish ? { badge: 'star', laser: '0', finish: Array.isArray(o.finish) ? o.finish[i % o.finish.length] : o.finish, hue: 200 } : null } })));
       } else if (j.name === 'enter') {
         ws.send(JSON.stringify({ name: 'entered', data: { shipid: 7, team: 0 } }));
       } else if (j.name === 'respawn') {
+        // (raw: the test sends every packet itself, from o.frame)
+        if (o.raw) { if (!timer) timer = setInterval(() => o.frame(ws, (Date.now() - t0) / 1000), o.period || 50); return; }
         const send = () => { tick += 6; const CLK = o.clock ? 100000 + Date.now() - t0 : null; const a = (Date.now() - t0) / 1000;
           const me = o.me ? o.me(a) : null;
           ws.send(status(7, me ? me.x : process.env.NEAR ? -36 : 10, me ? me.y : process.env.NEAR ? 9 : 20, { time: CLK, vx: me ? me.vx : 0, vy: me ? me.vy : 0, r: me && me.r != null ? me.r : 0, gen: me && me.gen != null ? me.gen : 100, tick, crystals: 40, score: 120, alive: !st.kill, up: me && me.up != null ? me.up : st.up || o.thrust, type: o.myType || 101, angle: me && me.steer != null ? Math.round(me.steer) % 360 : 0, side: me && me.side, glide: me && me.glide }));

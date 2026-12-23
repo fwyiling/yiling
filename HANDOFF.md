@@ -5,7 +5,7 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.6.5 (the app: 1.5.5, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.7.0 (the app: 1.6.0, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
@@ -78,6 +78,18 @@ Starblast's Christmas release rebuilt the game: three.js r187 now ships inline i
 
 ### 2.6.5 (app 1.5.5): the 2026-12-23 release
 - Names scrambled again; 26 client names mapped with `tools/remap-names.js` (scene `CS0n4r` -> `CxMl8z`, world `h5bGDM` -> `NE6VqU`, player ship `Y5OEvW` -> `kGRXJ5`), `index.js` updated. Nothing else needed.
+
+### 2.7.0 (app 1.6.0): names found by themselves, the Invasion Pilot
+- **Game names by pattern.** The 27 scrambled names the client reads are in `GN` (`GN.scene`, `GN.me`...). At load `readGameNames()` takes the game's inline script and `findGameNames()` finds each by the code around it; `window.__studioNames` = {from, changed, missing, names}. A release that only reshuffles names needs no client change. One that rewrites the code around a name can still lose that name: it keeps the last known one and warns in the console. Check a page with `node tools/check-names.js <index.js>`.
+- **Invasion Pilot** (\ panel > Combat, hotkey `invpilot`, `STUDIO_inv` = {readout, warned, ship}; off at every start). Plays Invasion solo, up to the Condor (604) or another ship you pick. `InvCore` (between `/*{INVCORE*/` markers) decides, no game objects in it: each 30 ms it flies ~30 choices of heading and engine 1.2 s ahead among aliens, shots, rocks and gems. `IV` around it reads the world (`world.aliens`, `world[GN.rocks]`, gems, collectibles, opcode 206 for the far ones), and goes out through `window.__synPilot`.
+  - Alien table (`AL`): from the game's ALIEN_TYPES, 11 types by level. Stages: tiers 1-3 rocks first for gems; big aliens (1000+ shield) left until tier 5; then the wave; at the Condor stats (energy regen, shield, shield regen, shot speed, energy, damage, agility, speed), then extra lives at full gems.
+  - Falling back (owner's rule): no shield is fine while gems take the hits and come in faster than they go. It breaks off when dead in `ttd` s at the current loss rate, when one burst could kill it, or when gems lost since the shield went cost more than `give` of the next upgrade.
+  - Certain to die (every way out takes, within 20 ticks, more than shield + gems): it spends the gems at once, on the ship at a full bar, else on stats. Right 13 of 13 times in the simulator. Whether stats outlive a death in Invasion isn't known.
+  - Rammers (Piranha, code 16): `ramTrack` flies their dash ahead in the game's alien physics (dash speed = laser_speed, 240-300, twice a ship's; it can't be outrun). It sidesteps a dash under way, minds the one that could start, and shoots them first (`ramNose`): in the simulator that, more than the sidestep, is what cut deaths.
+  - Next wave: with no alien left it clears the rocks across the map (state CLEAR ROCKS), waiting for its shield before the last one (READY UP, 40 s at most). That a wave waits for its rocks is the owner's word, not seen in the client code.
+  - `match.js` flags: KILL=1 (death and respawn), SHIP, GEMS, BOSS, KEY + LATE (the ranking guard), GAME=<older index.js>. `sim.js` flags: RAMS=1, SHIP. `tune.js` searches the settings. Long simulated matches reach a maxed Condor and die around waves 7-9 of the guessed 10.
+  - **Never ranked.** Invasion's rankings are an ECP perk and were wiped over modified clients on 2026-12-23. With the pilot on, the join goes out without `ecp_key`/`steamid`; in a run joined with one it stays off. Keep it that way. It doesn't use Quick-buy, and Fast respawn is off while it's on: it presses the game's Respawn button when the game shows it.
+  - Tests: `invasion-pilot/dev/ships.js` (tables -> ships.json), `sim.js` (offline matches; wave make-up, alien steering, rock and drop values are GUESSES, varied per match), `match.js` (the real page against a mock server). Never run on the live server.
 
 ## When Starblast re-obfuscates its code
 
