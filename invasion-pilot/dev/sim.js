@@ -1,27 +1,27 @@
 // Offline Invasion: the pilot's own decisions (InvCore, cut out of the client)
 // against the game's real ship and alien numbers and flight rules.
 //   node sim.js [runs] [seconds] [v]
-// GUESSED, because only the server knows them: what each wave is made of, how
-// the aliens steer and aim, what a rock takes to break and what it drops.
-// So a good score here means the flying and choices are sound, not that a real
-// match goes the same.
+// The waves, splits, spawners and drops are waves.js (from the wiki); the
+// flying is the game's own physics. Still unknown, so different in every match
+// and never tuned to one value (V below): how aliens pick their heading (here:
+// at you, some matches with a detour up close), how well they aim, what a rock
+// takes to break, how often weapons drop.
 const fs = require('fs'), D = require(__dirname + '/ships.json'), W0 = process.env.CLIENT || __dirname + '/../../clients/studio-client.user.js';
 const src = fs.readFileSync(process.env.CORE || W0, 'utf8');
 const C = new Function(src.slice(src.indexOf('/*{INVCORE*/'), src.indexOf('/*}INVCORE*/')) + 'return InvCore')();
 if (process.env.P) Object.assign(C.TU, JSON.parse(process.env.P));      // e.g. P='{"low":.3}'
-const HALF = 150, hy = Math.hypot, PI = Math.PI, LAG = 5;              // (5 ticks: ~80 ms round trip)
+const HALF = 150, hy = (x, y) => Math.sqrt(x * x + y * y), PI = Math.PI, LAG = 5;              // (5 ticks: ~80 ms round trip)
 const wr = d => ((d + HALF) % (2 * HALF) + 2 * HALF) % (2 * HALF) - HALF;
 const at = (v, l) => Array.isArray(v) ? v[Math.min(l, v.length - 1)] : v;
 const mix = (r, l, L) => Array.isArray(r) ? r[0] + (r[1] - r[0]) * Math.min(l, L) / L : r;
-const PLAN = [ [[10, 0, 6]], [[10, 0, 5], [11, 0, 3]], [[13, 0, 6], [10, 1, 5]], [[14, 0, 5], [11, 1, 3]], [[16, 0, 5], [10, 3, 1]], [[18, 0, 4], [11, 1, 4], [12, 0, 1]],
-  [[17, 0, 5], [14, 1, 4], [19, 0, 1]], [[16, 1, 5], [18, 1, 3], [15, 0, 1]], [[17, 1, 5], [11, 2, 4], [12, 1, 1], [16, 3, 1]], [[20, 0, 1], [10, 2, 5]] ];
-// (RAMS=1: every wave is Piranhas; SHIP=<code>: the ship to start in)
-if (process.env.RAMS) for (let i = 0; i < PLAN.length; i++) PLAN[i] = [[16, Math.min(2, i / 2 | 0), 5]];
+const Q = require('./waves.js');
 function rng(s) { return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// (WAVE=<n> starts there, SHIP=<code> in that ship)
 // (HALF: the modding docs' map_size for Invasion is 30)
-function run(seed, secs, verbose) {
+// (o: { wave, ship, lvl }: only that wave, from that ship, until its aliens are dead)
+function run(seed, secs, verbose, o) {
   const R = rng(seed), B = C.create(), st = { deaths: 0, kills: 0, rocks: 0, dmg: 0, wave: 0, cpu: 0, n: 0, by: {}, ups: [], states: {}, shots: 0, hits: 0, done: false };
-  let code = +process.env.SHIP || 101, lvl = [0, 0, 0, 0, 0, 0, 0, 0], sp, me, bolts = [], mine = [], aliens = [], rocks = [], gems = [], id = 1, q = [], nextWave = process.env.RAMS ? 120 : 60 * 30, lives = 4;
+  let code = o && o.ship || +process.env.SHIP || 101, lvl = o && o.lvl ? o.lvl.slice() : [0, 0, 0, 0, 0, 0, 0, 0], sp, me, bolts = [], mine = [], aliens = [], rocks = [], gems = [], id = 1, q = [], waveAt = 0, queue = [], lives = 4;
   function spec() {
     const T = D.ships[code], s = T.specs, L = T.level, l = i => lvl[i];
     const guns = T.lasers.map(g => ({ ...g, d: mix(g.damage, l(4), L), S: mix(g.speed, l(5), L), next: 0 })).sort((a, b) => b.d * b.number - a.d * a.number);
@@ -29,31 +29,44 @@ function run(seed, secs, verbose) {
   }
   spec();
   // (the guesses vary from match to match, so nothing is tuned to one of them)
-  const V = { acc: .15 + R() * .3, lead: R(), hold: 18 + R() * 25, rock: 8 + R() * 10, drop: .7 + R() * .8, rest: 10 + R() * 20, num: .8 + R() * .5, clear: R() < .75, rocks: 12 + R() * 12 | 0, dash: 30 + R() * 40, ram: 20 + R() * 30 };
+  const V = { acc: .15 + R() * .3, lead: R(), hold: 18 + R() * 25, rock: 4 + R() * 8, drop: .7 + R() * .8, num: .85 + R() * .3, orbit: R() < .5, dash: 30 + R() * 40, ram: 12 + R() * 18 };
   // (secondaries: what drops and how often, who homes, who a blast hurts: guesses too)
-  Object.assign(V, { box: process.env.NOBOX ? 0 : .12 + R() * .2, home: R() < .7, self: R() < .5 }); let bar = [], boxes = [], shells = [];
-  const DROP = [10, 10, 10, 11, 11, 12, 20, 20, 21, 90, 91], AMMO = { 10: 4, 11: 2, 12: 1, 20: 8, 21: 4, 90: 2, 91: 2 }, RATE = { 10: .5, 11: .2, 12: 1, 20: 4, 21: 1, 90: 1, 91: 1 }, INR = { 10: 250, 11: 200, 12: 20 };
+  Object.assign(V, { box: process.env.NOBOX ? 0 : .08 + R() * .15, home: true, self: R() < .5 }); let bar = [], boxes = [], shells = [];
+  const AMMO = { 40: 1, 41: 1, 42: 1, 10: 4, 11: 2, 12: 1, 20: 8, 21: 4, 90: 2, 91: 2 }, RATE = { 10: .5, 11: .2, 12: 1, 20: 4, 21: 1, 90: 1, 91: 1 }, INR = { 10: 250, 11: 200, 12: 20 };
   function spawn(full) { me = { x: (R() - .5) * 60, y: (R() - .5) * 60, vx: 0, vy: 0, r: 0, fric: 1, stun: 0, shield: sp.shield, gen: sp.gen, gems: 0, top: sp.top, inr: sp.inr, turn: sp.turn, safe: 180 }; }
   spawn();
-  const rock = () => rocks.push({ id: id++, x: (R() - .5) * 2 * HALF, y: (R() - .5) * 2 * HALF, vx: (R() - .5) * .1, vy: (R() - .5) * .1, rad: 3 + R() * 4, hp: 0 });
-  for (let i = 0; i < 28; i++) rock();
-  rocks.forEach(r => r.hp = r.rad * V.rock);
-  const kill = why => { st.deaths++; if (st.dAt > t - 90) st.right = (st.right || 0) + 1; st.by[why] = (st.by[why] || 0) + 1; if (verbose) console.log('  dead', (t / 60).toFixed(0) + 's', D.ships[code].name, 'wave', st.wave, why); if (--lives <= 0) st.over = true; bar = []; code = Math.max(101, D.ships[code].level > 1 ? code : 101); spec(); spawn(); q = []; B.away = false; };
-  const hurt = (d, why) => { if (me.safe > 0) return; st.dmg += d; me.shield -= d; if (me.shield < 0) { me.gems += me.shield; me.shield = 0; if (me.gems < 0) { me.gems = 0; kill(why); } } };
-  let got = 0, t = 0, out = { aim: 0, up: false, fire: false };
+  const pick = l => l[R() * l.length | 0];
+  // (rocks break in two until small; at most 6 gems a break, none before wave 1)
+  const rock = (o) => { const r = { id: id++, x: (R() - .5) * 2 * HALF, y: (R() - .5) * 2 * HALF, vx: (R() - .5) * .12, vy: (R() - .5) * .12, rad: 3 + R() * 4, hp: 0, g: 0, ...o }; r.hp = r.rad * V.rock; rocks.push(r); };
+  const alien = (c, l, x, y, kid, splits) => { const A = D.aliens[c], hp = at(A.shield, l); aliens.push({ id: id++, code: c, lv: l, x: wr(x), y: wr(y), vx: 0, vy: 0, r: R() * 6.28, hp, max: hp, rad: A.rad * at(A.scale, l), next: t + 60, orb: R() < .5 ? 1 : -1, dash: 0, kid, split: !kid || splits, send: t + 60 * 5, g: kid ? 0 : Math.max(5, hp / 4) }); };
+  const drop = (x, y, c) => { boxes.push({ x: wr(x), y: wr(y), code: c, t }); };
+  const gem = (x, y, v, rk) => { for (; v > 0; v -= 6) gems.push({ rock: rk, x: wr(x + (R() - .5) * 8), y: wr(y + (R() - .5) * 8), v: Math.min(6, v), t }); };
+  function begin(n) {
+    st.wave = n; waveAt = t; const w = Q.W[n - 1]; queue = [];
+    w.at.forEach(([a, over, l]) => l.forEach(([c, lv, k]) => { k = k > 2 && n > 1 && n !== 8 ? Math.round(k * V.num) : k; for (let i = 0; i < k; i++) queue.push({ t: t + 60 * (a + over * i / k), c, lv }); }));
+    const ag = queue.reduce((p, q) => p + Math.max(5, at(D.aliens[q.c].shield, q.lv) / 4), 0), rg = Math.max(60, w.gems - ag) / w.rocks;
+    for (let i = 0; i < w.rocks; i++) { const a = R() * 6.28, d = 15 + R() * 50; rock({ g: rg, ...(w.star ? { x: Math.cos(a) * d, y: Math.sin(a) * d } : {}), ...(w.shower ? { vx: (R() - .5) * .1, vy: -(.5 + R() * .7) * w.shower } : {}) }); }
+    if (verbose) console.log('  wave', n, 'at', (t / 60).toFixed(0) + 's', D.ships[code].name, 'gems', me.gems | 0, 'bar', bar.map(b => b.code + 'x' + b.ammo).join(' '));
+  }
+  let t = 0; for (let i = 0; i < 20; i++) rock();
+  const kill = why => { st.deaths++; if (st.dAt > t - 90) st.right = (st.right || 0) + 1; st.by[why] = (st.by[why] || 0) + 1; if (st.ws && st.ws[st.wave]) st.ws[st.wave].d++; if (verbose) console.log('  dead', (t / 60).toFixed(0) + 's', D.ships[code].name, 'wave', st.wave, why); if (--lives <= 0) st.over = true; bar = []; code = Math.max(101, D.ships[code].level > 1 ? code : 101); spec(); spawn(); q = []; B.away = false; };
+  const hurt = (d, why) => { if (me.safe > 0) return; st.dmg += d; (st.dmgBy = st.dmgBy || {})[why] = (st.dmgBy[why] || 0) + d | 0; me.shield -= d; if (me.shield < 0) { me.gems += me.shield; me.shield = 0; if (me.gems < 0) { me.gems = 0; kill(why); } } };
+  let got = 0, out = { aim: 0, up: false, fire: false };
   for (; t < secs * 60 && !st.over && !st.done; t++) {
-    // waves
-    if (t >= nextWave && !aliens.length && (!V.clear || !rocks.length || !st.wave)) { if (st.wave) for (let i = 0; i < V.rocks; i++) { rock(); rocks[rocks.length - 1].hp = rocks[rocks.length - 1].rad * V.rock; } if (st.wave >= PLAN.length) { st.done = true; break; } PLAN[st.wave++].forEach(([c, l, n]) => { const A = D.aliens[c]; for (let i = 0; i < Math.max(1, Math.round(n * V.num)); i++) { const a = R() * 2 * PI, d = 100 + R() * 40; aliens.push({ id: id++, code: c, lv: l, x: wr(me.x + Math.cos(a) * d), y: wr(me.y + Math.sin(a) * d), vx: 0, vy: 0, r: a, hp: at(A.shield, l), max: at(A.shield, l), rad: A.rad * at(A.scale, l), next: t + 60, orb: R() < .5 ? 1 : -1, dash: 0 }); } }); if (verbose) console.log('  wave', st.wave, 'at', (t / 60).toFixed(0) + 's', D.ships[code].name, 'gems', me.gems | 0); }
-    if (!aliens.length && t > nextWave && (!V.clear || !rocks.length)) { nextWave = t + 60 * V.rest; if (st.wave) st.clears = (st.clears || 0) + 1; }
+    // waves: 2 minutes of rocks, then each once the last one's aliens and rocks are gone
+    if (!st.wave) { if (o || process.env.WAVE) { rocks = []; begin(o ? o.wave : +process.env.WAVE); } else { if (rocks.length < 10) rock(); if (t >= 7200) { rocks = []; begin(1); } } }
+    else if (!queue.length && !aliens.length && !rocks.length) { if (st.wave >= 10) { st.done = true; break; } st.clears = (st.clears || 0) + 1; begin(st.wave + 1); }
+    if (o && st.wave && !queue.length && !aliens.length) { st.done = true; break; }
+    queue = queue.filter(z => { if (z.t > t) return true; const a = R() * 6.28, d = 90 + R() * 50; alien(z.c, z.lv, me.x + Math.cos(a) * d, me.y + Math.sin(a) * d); return false; });
     // the pilot, 20 times a second, on what a client would see
     if (t % 3 === 0) {
       const see = o => Math.abs(wr(o.x - me.x)) < 75 && Math.abs(wr(o.y - me.y)) < 60, g = sp.guns[0], t0 = process.hrtime.bigint();
       const p = { ...me }; for (let i = 0; i < LAG; i++) C.phys(p, q[i] ? q[i].aim : out.aim, q[i] ? q[i].up : out.up);
       const fwd = o => ({ ...o, x: wr(o.x + o.vx * LAG), y: wr(o.y + o.vy * LAG) });
       out = C.tick(B, { now: t / 60 * 1000 + 1, grow: code !== 604, half: HALF, me: { ...p, rad: sp.T.radius, shieldMax: sp.shield, genMax: sp.gen, regen: sp.greg, gemCap: sp.cap, tier: sp.L }, gun: { S: g.S, k: 1, cost: g.d * g.number },
-        aliens: aliens.filter(see).map(a => ({ ...fwd(a), tr: a.dash ? a.r : Math.atan2(wr(me.y - a.y), wr(me.x - a.x)), dash: a.dash > 0, dv: .004 * at(D.aliens[a.code].laser_speed, a.lv), inr: Math.exp(Math.log(.5) * at(D.aliens[a.code].accel, a.lv) / 3000) })), rocks: rocks.filter(see).map(fwd), gems: gems.filter(see).map(x => ({ x: x.x, y: x.y, v: x.v, age: (t - x.t) / 60 })), picks: boxes.filter(see).map(x => ({ x: x.x, y: x.y, age: (t - x.t) / 60 })), weapons: bar.map(w => ({ code: w.code, ammo: w.ammo, ready: t >= w.next })),
+        aliens: aliens.filter(see).map(a => ({ ...fwd(a), tr: a.to == null ? a.r : a.to, dash: a.dash > 0, dv: .004 * at(D.aliens[a.code].laser_speed, a.lv), sv: .004 * at(D.aliens[a.code].speed, a.lv), inr: Math.exp(Math.log(.5) * at(D.aliens[a.code].accel, a.lv) / 3000) })), rocks: rocks.filter(see).map(fwd), gems: gems.filter(see).map(x => ({ x: x.x, y: x.y, v: x.v, age: (t - x.t) / 60 })), picks: boxes.filter(see).map(x => ({ x: x.x, y: x.y, code: x.code, age: (t - x.t) / 60 })), weapons: bar.map(w => ({ code: w.code, ammo: w.ammo, ready: t >= w.next && !(w.code >= 40 && w.code < 50) })),
         wave: st.wave, left: aliens.length, rocksLeft: rocks.length, bolts: bolts.map(b => ({ x: b.x0, y: b.y0, a: b.a, S: b.S, vx: b.vx, vy: b.vy, age: b.age + LAG / 60, dmg: b.d, r: b.r })), far: aliens.map(a => ({ x: a.x, y: a.y })).concat(rocks.map(r => ({ x: r.x, y: r.y, rock: true }))) });
-      st.cpu += Number(process.hrtime.bigint() - t0) / 1e6; st.n++; st.states[out.state] = (st.states[out.state] || 0) + 1;
+      st.cpu += Number(process.hrtime.bigint() - t0) / 1e6; st.n++; st.states[out.state] = (st.states[out.state] || 0) + 1; { const w = st.ws = st.ws || {}, q2 = w[st.wave] = w[st.wave] || { s: 0, d: 0, st: {} }; q2.s += .05; q2.st[out.state] = (q2.st[out.state] || 0) + .05; }
       if (out.use && !process.env.NOUSE && !(st.uAt > t - 24)) {
         const w = bar[out.use.i], K = C.WP[w.code]; st.uAt = t; st.used = st.used || {}; st.used[K.n] = (st.used[K.n] || 0) + 1; w.next = t + 60 / RATE[w.code];
         if (w.code === 91) me.shield = Math.min(sp.shield, me.shield + 100); else if (w.code === 90) me.gen = Math.min(sp.gen, me.gen + 100); else shells.push({ x: me.x, y: me.y, vx: K.mine ? 0 : me.vx, vy: K.mine ? 0 : me.vy, r: me.r, tr: me.r, K, code: w.code, t });
@@ -63,7 +76,7 @@ function run(seed, secs, verbose) {
       // upgrades: the ship at full gems, stats once it's the last one
       if (me.gems >= sp.cap && code !== 604) { const n = C.nextShip(D.ships, code, 604); if (n) { code = n; const h = me.shield / sp.shield; lvl = lvl.map(() => 0); spec(); me.gems = 0; st.t = st.t || {}; st.t[sp.L] = t / 60 | 0; me.shield = h * sp.shield; me.top = sp.top; me.inr = sp.inr; me.turn = sp.turn; st.ups.push(n + '@' + (t / 60 | 0)); } }
       else if (code !== 604 && sp.L >= 2 && lvl[3] < Math.min(C.TU.early, sp.L) && me.gems > 5 * sp.L + 20) { lvl[3]++; me.gems -= 5 * sp.L; spec(); }
-      else if (code === 604 && me.gems > 5 * sp.L + 120) { const s = C.nextStat(lvl, sp.L); if (s != null) { lvl[s]++; me.gems -= 5 * sp.L; spec(); me.top = sp.top; me.inr = sp.inr; me.turn = sp.turn; } }
+      else if (code === 604 && me.gems > 5 * sp.L + C.TU.res) { const s = C.nextStat(lvl, sp.L); if (s != null) { lvl[s]++; me.gems -= 5 * sp.L; spec(); me.top = sp.top; me.inr = sp.inr; me.turn = sp.turn; } }
     }
     q.push(out); const w = q.length > LAG ? q.shift() : q[0];
     if (me.safe > 0) me.safe--;
@@ -71,35 +84,40 @@ function run(seed, secs, verbose) {
     me.shield = Math.min(sp.shield, me.shield + sp.sreg / 60); me.gen = Math.min(sp.gen, me.gen + sp.greg / 60);
     if (w.fire) sp.guns.forEach(g => { const c = g.d * g.number; if (t >= g.next && me.gen >= c) { me.gen -= c; g.next = t + 60 / g.rate; st.shots++; for (let i = 0; i < g.number; i++) mine.push({ x0: me.x, y0: me.y, x: me.x, y: me.y, a: me.r + (g.angle || 0) * PI / 180, S: g.S, vx: me.vx, vy: me.vy, age: 0, d: g.d }); } });
     const fly = b => { b.age += 1 / 60; const D2 = b.S * (1 - Math.exp(-b.age / 2)); b.px = b.x; b.py = b.y; b.x = wr(b.x0 + Math.cos(b.a) * D2 + 60 * b.vx * b.age); b.y = wr(b.y0 + Math.sin(b.a) * D2 + 60 * b.vy * b.age); return b.age < (b.S >= 100 ? -2 * Math.log(1 - 63 / b.S) : 2); };
-    mine = mine.filter(b => { if (!fly(b)) return false; for (const a of aliens) if (hy(wr(b.x - a.x), wr(b.y - a.y)) < a.rad + .4) { a.hp -= b.d; st.hits++; return false; } for (const r of rocks) if (hy(wr(b.x - r.x), wr(b.y - r.y)) < r.rad) { r.hp -= b.d; return false; } return true; });
+    mine = mine.filter(b => { if (!fly(b)) return false; for (const a of aliens) if (hy(wr(b.x - a.x), wr(b.y - a.y)) < a.rad + .4) { a.hp -= b.d; st.hits++; return false; } for (const r of rocks) if (hy(wr(b.x - r.x), wr(b.y - r.y)) < r.rad) { r.hp -= b.d; r.vx += Math.cos(b.a) * .03 * b.d / r.rad / r.rad; r.vy += Math.sin(b.a) * .03 * b.d / r.rad / r.rad; return false; } return true; });
     bolts = bolts.filter(b => { if (!fly(b)) return false; if (hy(wr(b.x - me.x), wr(b.y - me.y)) < sp.T.radius * .8 + b.r) { hurt(b.d, 'shot by ' + b.n); return false; } for (const r of rocks) if (hy(wr(b.x - r.x), wr(b.y - r.y)) < r.rad) return false; return true; });
+    // (pods: attack 5 twice a second at the nearest, mining 10 a second at rocks)
+    if (t % 30 === 0) bar.forEach(b => { if (b.code === 41) { let n = null, nd = 45; aliens.forEach(a => { const d = hy(wr(a.x - me.x), wr(a.y - me.y)); if (d < nd) { nd = d; n = a; } }); if (n) n.hp -= 5; } });
     shells = shells.filter(z => {
       const age = t - z.t, near = aliens.map(a => ({ a, d: hy(wr(a.x - z.x), wr(a.y - z.y)) - a.rad })).sort((p, q) => p.d - q.d);
       if (!z.K.mine) {
-        if (V.home && z.code === 11 && near[0] && near[0].d < 60) z.tr = Math.atan2(wr(near[0].a.y - z.y), wr(near[0].a.x - z.x));
+        if (V.home && z.code !== 12 && near[0] && near[0].d < 60) z.tr = Math.atan2(wr(near[0].a.y - z.y), wr(near[0].a.x - z.x));
         z.r += Math.atan2(Math.sin(z.tr - z.r), Math.cos(z.tr - z.r)) * .06; const f = Math.exp(Math.log(.5) * INR[z.code] / 3000), v = .004 * z.K.v; z.vx = z.vx * f + v * Math.cos(z.r) * (1 - f); z.vy = z.vy * f + v * Math.sin(z.r) * (1 - f); z.x = wr(z.x + z.vx); z.y = wr(z.y + z.vy);
         if (rocks.some(r => { if (hy(wr(r.x - z.x), wr(r.y - z.y)) < r.rad) { r.hp -= z.K.dmg; return true; } })) return false;
       }
       if (age < z.K.arm) return true;
-      if (near[0] && near[0].d < (z.K.mine ? 4 : 1)) { near.forEach(n => { const k = Math.max(0, 1 - Math.max(0, n.d) / z.K.area); const h = Math.min(Math.max(0, n.a.hp), z.K.dmg * k); n.a.hp -= h; st.secDmg = (st.secDmg || 0) + h; }); if (V.self) { const d = hy(wr(me.x - z.x), wr(me.y - z.y)); if (d < z.K.area) hurt(z.K.dmg * (1 - d / z.K.area) * .5, 'own blast'); } return false; }
-      return age < (z.K.mine ? 1800 : 180);
+      if (near[0] && near[0].d < (z.K.mine ? 1.5 : 1)) { near.forEach(n => { const k = Math.max(0, 1 - Math.max(0, n.d) / z.K.area); const h = Math.min(Math.max(0, n.a.hp), z.K.dmg * k); n.a.hp -= h; st.secDmg = (st.secDmg || 0) + h; }); if (V.self) { const d = hy(wr(me.x - z.x), wr(me.y - z.y)); if (d < z.K.area) hurt(z.K.dmg * (1 - d / z.K.area) * .5, 'own blast'); } return false; }
+      return age < (z.K.mine ? 3600 : 180);
     });
     boxes = boxes.filter(x => { if (bar.length < sp.L && hy(wr(x.x - me.x), wr(x.y - me.y)) < sp.T.radius + 2) { bar.push({ code: x.code, ammo: AMMO[x.code], next: t + 30 }); st.boxes = (st.boxes || 0) + 1; return false; } if (bar.length < sp.L && t - x.t < 420) x.free = (x.free || 0) + 1; if (t - x.t < 600) return true; const why = (x.free || 0) < 150 ? 'full' : 'missed'; st[why] = (st[why] || 0) + 1; return false; });
-    aliens = aliens.filter(a => { if (a.hp > 0) return true; st.kills++; const v = Math.min(60, (4 + a.max / 25) * V.drop); for (let i = 0; i < Math.ceil(v / 6); i++) gems.push({ x: a.x + (R() - .5) * 8, y: a.y + (R() - .5) * 8, v: 6, t }); return false; });
-    rocks = rocks.filter(r => { if (r.hp > 0) return true; st.rocks++; if (R() < V.box) boxes.push({ x: r.x, y: r.y, code: DROP[R() * DROP.length | 0], t }); const v = r.rad * 3 * V.drop; st.rg = (st.rg || 0) + v; for (let i = 0; i < 3; i++) gems.push({ rock: 1, x: r.x + (R() - .5) * 6, y: r.y + (R() - .5) * 6, v: v / 3, t }); return false; });
+    const spl = []; aliens = aliens.filter(a => { if (a.hp > 0) return true; st.kills++; if (!a.kid) st.hpk = (st.hpk || 0) + a.max; const k = a.code + ':' + a.lv, sp2 = a.split && Q.SPLIT[k], L = (Q.LOOT[st.wave] || {})[k] || (Q.LOOT[st.wave] || {})['*']; gem(a.x, a.y, a.g); if (sp2) spl.push([a, sp2]); if (L && !a.kid && (L.length === 1 || R() < V.box * 2)) drop(a.x, a.y, pick(L)); return false; });
+    spl.forEach(([a, [c, l, n, again]]) => { for (let i = 0; i < n; i++) alien(c, l, a.x + (R() - .5) * a.rad * 3, a.y + (R() - .5) * a.rad * 3, true, again); });
+    aliens.slice().forEach(a => { const Z = Q.SENDS[a.code + ':' + a.lv]; if (Z && t >= a.send) { a.send = t + 60 * Z[3]; if (aliens.length < 120) for (let i = 0; i < Z[2]; i++) alien(Z[0], Z[1], a.x + (R() - .5) * 12, a.y + (R() - .5) * 12, true); } });
+    const brk = []; rocks = rocks.filter(r => { if (r.hp > 0 && !(st.wave && !aliens.length && !queue.length && r.hp < r.rad * V.rock * .5)) return true; st.rocks++; const v = Math.min(6, r.g), left = r.g - v; if (st.wave) { gem(r.x, r.y, v, 1); st.rg = (st.rg || 0) + v; } const B2 = st.wave ? Q.W[st.wave - 1].box : [10, 11]; if (B2.length && R() < V.box) drop(r.x, r.y, pick(B2)); if (r.rad > 3.2) brk.push([r, left]); return false; });
+    brk.forEach(([r, left]) => { const a = R() * 6.28; [0, 1].forEach(k => rock({ x: wr(r.x + Math.cos(a + k * PI) * r.rad * .6), y: wr(r.y + Math.sin(a + k * PI) * r.rad * .6), vx: r.vx + Math.cos(a + k * PI) * .12, vy: r.vy + Math.sin(a + k * PI) * .12, rad: r.rad * .7, g: left / 2 })); });
     gems = gems.filter(g => { if (hy(wr(g.x - me.x), wr(g.y - me.y)) < sp.T.radius + 2 && me.gems < sp.cap) { me.gems = Math.min(sp.cap, me.gems + g.v); got += g.v; if (g.rock) st.rgot = (st.rgot || 0) + g.v; return false; } if (g.rock && t - g.t >= 600 && me.gems >= sp.cap) st.rg -= g.v; return t - g.t < 600; });
     for (const a of aliens) {
-      const A = D.aliens[a.code], dx = wr(me.x - a.x), dy = wr(me.y - a.y), d = hy(dx, dy), S = at(A.laser_speed, a.lv), dps = at(A.damage, a.lv);
+      const A = D.aliens[a.code], dx = wr(me.x - a.x), dy = wr(me.y - a.y), d = hy(dx, dy), S = at(A.laser_speed, a.lv), dps = at(A.damage, a.lv), front = Q.FRONT[a.code];
       a.hp = Math.min(a.max, a.hp + at(A.regen, a.lv) / 60);
-      const ram = a.code === 16; if (ram && d < 50 && !a.dash && R() < .01) { a.dash = V.dash; st.dashes = (st.dashes || 0) + 1; a.r = Math.atan2(dy, dx); } if (a.dash > 0) a.dash--; else a.dash = 0; const go = ram && a.dash > 0;
-      let to = Math.atan2(dy, dx); if (!ram) to += d < V.hold ? a.orb * 2 : d < V.hold * 1.6 ? a.orb * 1.2 : 0;
-      a.r += Math.atan2(Math.sin(to - a.r), Math.cos(to - a.r)) * (go ? .035 : .05);
+      const ram = a.code === 16; if (ram && d < 50 && !a.dash && t >= a.next) { a.next = t + 60 / at(A.rate, a.lv) * (.8 + R() * .6); a.dash = V.dash; st.dashes = (st.dashes || 0) + 1; a.r = Math.atan2(dy, dx); } if (a.dash > 0) a.dash--; else a.dash = 0; const go = ram && a.dash > 0;
+      let to = go ? a.r : Math.atan2(dy, dx); if (!ram && V.orbit) to += d < V.hold ? a.orb * 2 : d < V.hold * 1.6 ? a.orb * 1.2 : 0;
+      a.to = to; a.r += Math.atan2(Math.sin(to - a.r), Math.cos(to - a.r)) * .035;
       const v = .004 * (go ? at(A.laser_speed, a.lv) : at(A.speed, a.lv)), f = Math.exp(Math.log(.5) * at(A.accel, a.lv) / 3000);
       a.vx = Math.cos(a.r) * v + (a.vx - Math.cos(a.r) * v) * f; a.vy = Math.sin(a.r) * v + (a.vy - Math.sin(a.r) * v) * f; a.x = wr(a.x + a.vx); a.y = wr(a.y + a.vy);
-      if (!ram && t >= a.next && d < 55) { a.next = t + 60 / at(A.rate, a.lv); const tt = d / S; bolts.push({ x0: a.x, y0: a.y, x: a.x, y: a.y, a: Math.atan2(dy + me.vy * 60 * tt * V.lead, dx + me.vx * 60 * tt * V.lead) + (R() - .5) * V.acc, S, vx: 0, vy: 0, age: 0, d: dps, r: .35 * Math.pow(dps / 10, .75), n: A.name }); }
-      if (d < a.rad + sp.T.radius) { if (go) { hurt(V.ram * (1 + a.lv / 2), 'rammed by ' + A.name); st.rammed = (st.rammed || 0) + 1; a.dash = 0; } else hurt(ram ? 1 : 2, 'touched ' + A.name); if (go || ram) st.r0 = 1; me.vx -= dx / d * -.05; me.vy -= dy / d * -.05; }
+      if (!ram && t >= a.next && d < Math.min(60, S * .63) + 4 && (!front || Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - a.r), Math.cos(Math.atan2(dy, dx) - a.r))) < .5)) { a.next = t + 60 / at(A.rate, a.lv); const tt = d / S; for (let z = 0, zn = Q.LASERS[a.code] || 1; z < zn; z++) bolts.push({ x0: a.x - Math.sin(a.r) * (z - (zn - 1) / 2), y0: a.y + Math.cos(a.r) * (z - (zn - 1) / 2), x: a.x, y: a.y, a: front ? a.r : Math.atan2(dy + me.vy * 60 * tt * V.lead, dx + me.vx * 60 * tt * V.lead) + (R() - .5) * V.acc, S, vx: 0, vy: 0, age: 0, d: dps, r: .35 * Math.pow(dps / 10, .75), n: A.name }); }
+      if (d < a.rad + sp.T.radius) { if (go) { hurt(V.ram * at(A.mass, a.lv) / 150, 'rammed by ' + A.name); st.rammed = (st.rammed || 0) + 1; a.dash = 0; a.tc = t; } else if (!(a.tc > t - 40)) { a.tc = t; hurt(2 + hy(me.vx - a.vx, me.vy - a.vy) * 8, 'touched ' + A.name); } if (go || ram) st.r0 = 1; me.vx -= dx / d * -.05; me.vy -= dy / d * -.05; }
     }
-    for (const r of rocks) { r.x = wr(r.x + r.vx); r.y = wr(r.y + r.vy); const dx = wr(me.x - r.x), dy = wr(me.y - r.y), d = hy(dx, dy); if (d < r.rad + sp.T.radius) { hurt(.5, 'rock'); me.vx += dx / d * .08; me.vy += dy / d * .08; } }
+    for (const r of rocks) { r.x = wr(r.x + r.vx); r.y = wr(r.y + r.vy); const dx = wr(me.x - r.x), dy = wr(me.y - r.y), d = hy(dx, dy); if (d < r.rad + sp.T.radius) { const rv = hy(r.vx - me.vx, r.vy - me.vy); if (!(r.hitT > t - 20)) { r.hitT = t; hurt(rv * r.rad * 5, 'rock'); r.hp -= rv * 30; } me.vx += dx / d * .08; me.vy += dy / d * .08; r.vx -= dx / d * .04; r.vy -= dy / d * .04; } }
   }
   st.secs = t / 60; st.gems = got; st.score = st.wave * 4 + st.kills / 2 + got / 25 + D.ships[code].level * 12 - st.deaths * 10; st.ship = D.ships[code].name; st.lvl = lvl.join(''); return st;
 }
