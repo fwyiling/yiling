@@ -5,7 +5,7 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.8.1 (the app: 1.7.1, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.8.2 (the app: 1.7.2, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
@@ -78,6 +78,14 @@ Starblast's Christmas release rebuilt the game: three.js r187 now ships inline i
 
 ### 2.6.5 (app 1.5.5): the 2026-12-23 release
 - Names scrambled again; 26 client names mapped with `tools/remap-names.js` (scene `CS0n4r` -> `CxMl8z`, world `h5bGDM` -> `NE6VqU`, player ship `Y5OEvW` -> `kGRXJ5`), `index.js` updated. Nothing else needed.
+
+### 2.8.2 (app 1.7.2): the pilot, from the first real recording
+Recording: 2 matches, Fly to Mercury, waves 1-2, four deaths, all to the purple Chicken (level 4) while mining or fetching gems beside it.
+- **Measured, now in `sim.js`:** asteroid life about 2.6 x radius^2 (radius = size / 10, 1.1 to 5); size 20 and up breaks in two; gems 0.1 (small) to 1.9 (big) each. Wave 2 came with 14 asteroids left (one sample: `rocksLeft <= 16` / 15). Aliens head for you within about 50 and wander further out. Touching an asteroid cost 0-8 shield. Packet 120 holds several gems, 19 bytes each. Still guesses: damage an asteroid takes from a ram, how well aliens aim (the packet-100 angle wasn't read right).
+- **Big aliens** (1000+ shield): `reach` from the table's shot speed (`S`); held at the edge of it (`edge`), cost inside it in every state (`far`), no asteroid, gem or weapon fetched beside one (`shy`), fought from tier 3 (`big`).
+- **Clean-up** (`rush`): small asteroids first, keeps shooting on the way to gems, only near gems (`near`, `nearV`), shoves small asteroids when nothing shoots and shield > 60% (`bump`), fires at any asteroid in line (`spare`).
+- Falls back earlier (`ttd`, `burst`, `thr`).
+- `waves-full.js <seed> <runs>`: whole waves with the clean-up. New seeds, 2.8.1 against 2.8.2: deaths a wave 0.88 / 0.38, net gems a minute 24 / 37. The clean-up itself: 25% shorter.
 
 ### 2.8.1 (app 1.7.1): the wingmen get in
 - The wingman pressed Play before the menu was wired up: the form was sent, the page loaded again and that was taken for "out of lives". It now waits for the menu object, `display` and the scene, then calls the menu's own `startGame()`; a reload before joining doesn't count.
