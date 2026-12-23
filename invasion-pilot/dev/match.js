@@ -9,7 +9,7 @@ const CL = process.env.CL || __dirname + '/../../clients/studio-client.user.js',
 const src = fs.readFileSync(__dirname + '/../../clients/studio-client.user.js', 'utf8');
 const C = new Function(src.slice(src.indexOf('/*{INVCORE*/'), src.indexOf('/*}INVCORE*/')) + 'return InvCore')();
 const HALF = 160, wr = d => ((d + HALF) % (2 * HALF) + 2 * HALF) % (2 * HALF) - HALF, hy = Math.hypot, at = (v, l) => Array.isArray(v) ? v[Math.min(l, v.length - 1)] : v, mix = (r, l, L) => Array.isArray(r) ? r[0] + (r[1] - r[0]) * l / L : r;
-let word = 0, words = 0, code = +process.env.SHIP || 101, lvl = 0, sp, me, id = 1, tick = 1000, wsx = null, nWave = 1, joins = [];
+let word = 0, words = 0, code = +process.env.SHIP || 101, lvl = 0, sp, me, id = 1, tick = 1000, wsx = null, nWave = 1, joins = [], coast = 0, coastFire = 0;
 const st = { fired: 0, hitA: 0, hitMe: 0, kills: 0, rocks: 0, deaths: 0, ups: [], specs: [], respawns: 0, gems: 0, lives: 0, drops: 0, picked: 0, used: {} };
 const bar = [], boxes = [], AMMO = { 10: 4, 11: 2, 12: 1, 20: 8, 21: 4, 40: 1, 90: 2, 91: 2 };
 const sendBar = () => buf(5 + 3 * bar.length, b => { b[0] = 175; bar.forEach((w, i) => { b[5 + 3 * i] = w.c; b[6 + 3 * i] = w.a; b[7 + 3 * i] = Math.max(0, w.next - tick); }); });
@@ -30,7 +30,7 @@ const fly = b => { b.age += 1 / 60; const d = b.S * (1 - Math.exp(-b.age / 2)); 
 function step() {
   tick++;
   if (me.alive) {
-    C.phys(me, (word % 4096) * Math.PI / 180, !!(word & 4096)); me.x = wr(me.x); me.y = wr(me.y); me.shield = Math.min(sp.shield, me.shield + sp.sreg / 60); me.gen = Math.min(sp.gen, me.gen + sp.greg / 60);
+    C.phys(me, (word % 4096) * Math.PI / 180, !!(word & 4096), !!(word & 16384)); me.x = wr(me.x); me.y = wr(me.y); me.shield = Math.min(sp.shield, me.shield + sp.sreg / 60); me.gen = Math.min(sp.gen, me.gen + sp.greg / 60);
     if (word & 8192) { const out = []; sp.guns.forEach(g => { const c = g.d * g.number; if (tick >= g.next && me.gen >= c) { me.gen -= c; g.next = tick + 60 / g.rate; out.push({ id: id++ & 65535, x0: me.x, y0: me.y, x: me.x, y: me.y, a: me.r + (g.angle || 0) * Math.PI / 180, S: g.S, vx: me.vx, vy: me.vy, age: 0, d: g.d }); } }); if (out.length) { st.fired += out.length; mine.push(...out); volley(7, me.gen, out); } }
   }
   const each = (l, f) => { for (let i = l.length - 1; i >= 0; i--) if (!f(l[i])) l.splice(i, 1); };
@@ -57,9 +57,9 @@ function frame(ws) {
 (async () => {
   const pre = `try{localStorage.setItem('STUDIO_crossover','0');localStorage.setItem('STUDIO_inv',JSON.stringify({warned:true}));localStorage.setItem('STUDIO_fastctl','1');}catch(e){};
     (function(){var S=WebSocket.prototype.send;WebSocket.prototype.send=function(d){try{window.__ctl(String(d).slice(0,3000));}catch(e){}return S.apply(this,arguments)}})();`;
-  const L = await M.launch({ client: CL, raw: true, size: 2 * HALF, frame, mode: { id: 'invasion', map_size: 32 }, viewport: { width: +process.env.W || 800, height: +process.env.H || 450 }, args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'], startWait: 6000, wait: 5000,
+  const L = await M.launch({ client: CL, raw: true, size: 2 * HALF, frame, mode: { id: 'invasion', map_size: 32, rcs_toggle: process.env.RCS !== '0' }, viewport: { width: +process.env.W || 800, height: +process.env.H || 450 }, args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'], startWait: 6000, wait: 5000,
     preInit: (process.env.NOCAP ? '' : fs.readFileSync(__dirname + '/../../studio/dev/capture.js', 'utf8')) + pre,
-    beforeGoto: async p => { await p.exposeFunction('__ctl', d => { if (/^\d+$/.test(d)) { word = +d; words++; return; } let j; try { j = JSON.parse(d); } catch (e) { return; }
+    beforeGoto: async p => { await p.exposeFunction('__ctl', d => { if (/^\d+$/.test(d)) { word = +d; words++; if (word & 16384) coast++; if ((word & 16384) && (word & 8192)) coastFire++; return; } let j; try { j = JSON.parse(d); } catch (e) { return; }
       if (j.name === 'ojct:4') joins.push({ mode: j.data.mode, key: j.data.ecp_key || null, steam: j.data.steamid || null });
       else if (j.name === 'respawn') { st.respawns++; if (!me.alive) born(); }
       else if (j.name === 'upgrade_spec') { st.specs.push(j.data); if (me.gems >= 5 * sp.l) { me.gems -= 5 * sp.l; lvl = (lvl + (1 << 4 * j.data)) >>> 0; spec(); } }
@@ -77,8 +77,9 @@ function frame(ws) {
   const see = () => p.evaluate(() => { const V = __synInv, I = V.I; return { why: V.why, st: V.out && V.out.state, tgt: V.out && V.out.why, n: V.n, wave: V.wave, left: V.left, far: V.far.length, next: V.next, lv: V.levels && V.levels.join(''), a: I && I.aliens.length, r: I && I.rocks.length, g: I && I.gems.length, b: I && I.bolts.length, me: I && { x: +I.me.x.toFixed(1), y: +I.me.y.toFixed(1), sh: I.me.shield, gen: Math.round(I.me.gen), gems: I.me.gems, tier: I.me.tier }, S: I && I.gun.S, k: I && I.gun.k, sent: __synAim.sentWord }; });
   const T0 = Date.now(); let k = 0;
   while (Date.now() - T0 < SECS * 1000) { await p.waitForTimeout(SECS * 1000 / 6); console.log(JSON.stringify(await see())); if (process.env.BTN) await p.screenshot({ path: OUT + '/btn' + k + '.png' }); if (++k === 3) await p.screenshot({ path: OUT + '/inv.png' }); }
+  if (process.env.REC && process.env.RELOAD) { await p.reload({ waitUntil: 'commit' }); await p.waitForFunction(() => window.__synInv && __synInv.recs.length, null, { timeout: 20000 }); console.log('after a reload:', JSON.stringify(await p.evaluate(() => __synInv.recs.map(r => r.n)))); }
   if (process.env.REC) { const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.evaluate(() => __synInv.saveRec())]); await dl.saveAs(process.env.REC); console.log('recording', dl.suggestedFilename(), fs.statSync(process.env.REC).size, 'bytes'); }
   console.log('names', JSON.stringify(await p.evaluate(() => ({ from: __studioNames.from, changed: __studioNames.changed, missing: __studioNames.missing }))));
-  console.log('server', JSON.stringify({ ship: D.ships[code].name, words, joins, ...st }), 'errors', L.errs().slice(0, 4).join(' | ') || 'none');
+  console.log('server', JSON.stringify({ ship: D.ships[code].name, words, coast, coastFire, joins, ...st }), 'errors', L.errs().slice(0, 4).join(' | ') || 'none');
   await L.browser.close(); process.exit(0);
 })();

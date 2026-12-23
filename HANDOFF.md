@@ -5,7 +5,7 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.7.1 (the app: 1.6.1, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.7.2 (the app: 1.6.2, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
@@ -78,6 +78,13 @@ Starblast's Christmas release rebuilt the game: three.js r187 now ships inline i
 
 ### 2.6.5 (app 1.5.5): the 2026-12-23 release
 - Names scrambled again; 26 client names mapped with `tools/remap-names.js` (scene `CS0n4r` -> `CxMl8z`, world `h5bGDM` -> `NE6VqU`, player ship `Y5OEvW` -> `kGRXJ5`), `index.js` updated. Nothing else needed.
+
+### 2.7.2 (app 1.6.2): run and gun, and the recorder says why it died
+- **Run and gun** (`InvCore`): the pilot can now switch RCS off (word bit 16384), so it keeps its speed while the nose turns back to shoot. Moves it weighs each tick: coast, engine, brake, and "engine for `TU.run`x5 ticks that way, then drift with the nose on the target". `TU.hold`: the more dangerous the surroundings, the nearer the edge of its gun range it fights. Only where the mode has `rcs_toggle` (`I.rcs`, `duRcsMode`), as for a player; without it the same moves use plain coasting.
+- Alien paths flown ahead from `target_r`, forward-only shooters weighed by facing, mines without an arming wait, rock danger by size and speed, 60 gems kept back from stats, wave 8's rocks left alone until aliens have come.
+- **Recorder**: also keeps the pilot's thinking (packet 252: state, target, shield, gems, danger) 4 times a second, kept in this browser's IndexedDB (`syn-invasion`, last 3 matches) every 20 s and at each death, because the game reloads the page after a match. `read-rec.js` prints a report for each death. Whether Invasion lets RCS be switched off is in the recording too.
+- An alien whose news is late is dropped and remade by the game: the pilot remembers it for 0.4 s.
+- **Simulator results** (`tune.js` waves 2-10, unseen seeds): 2.7.1 scored 0.17 and -2.25; 2.7.2 4.8, or 0.6 with RCS switching off. In a Mercury on waves 2-5 (`early.js`): 48% of the aliens' shield shot down against 30%, 2.0 deaths a wave against 2.4. **Full matches from wave 1 did not get further** (about wave 2-3 for both): most of the time goes on clearing rocks, whose toughness is a guess in the simulator. Waves 7 and 8 still kill it. Real recordings must settle the guesses before more tuning.
 
 ### 2.7.1 (app 1.6.1): the pilot's weapons, gems, aliens first, the match recorder
 - **Secondaries**: `arm()` in InvCore picks one weapon at a time from the bar (`WP`, the game's WEAPON_TYPES numbers). Rockets, missiles, torpedoes: nose on, no rock between, outside the blast, past the arming time, and most of the damage used; what's in flight counts as done. Mines: dropped ahead of what follows it. Cells: when nearly a whole one fits. Certain to die: all of it. The slots equal the ship's tier and a full bar picks nothing up: 2.7.0 hardly fired, so in the simulator 70 of 116 drops were lost to a full bar (now 66 picked up against 39).
