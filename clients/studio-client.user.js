@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio
 // @namespace    syndicate
-// @version      2.8.5
+// @version      2.8.6
 // @description  Starblast for recording: the game exactly as it looks, with less work for the GPU. Optional (in the \ panel): FOV zoom and extended view, full map radar with names, leaderboard ship icons, ESP, ship colour highlights, no stars, fast respawn, team lock bypass, Aim Assist, join a custom game by its link, Leave Game in the menu.
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -811,7 +811,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
   FXV.lightfx = LS("effets") === "0";
-  window.__studio = { version: "2.8.5", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.8.6", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -8065,7 +8065,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         // are when it breaks off, back / esc the shield it returns at; keep = share of
         // each alien's distance; thr / bolt = how much aliens near and shots
         // count; nose = keeping the gun on it; cone = share of its size fired at
-        var TU = { ttd: 2.5, burst: 2.2, give: 0.11, back: 1.02, keep: 1.48, thr: 0.08, bolt: 3.21, nose: 0.133, cone: 0.556, mine: 27.7, rocks: 43.8, early: 0, full: 0.841, kite: 0.218, gem: 0.875, pull: 0.00928, thrA: 0.229, rng: 33.2, bw: 0.0558, esc: 0.758, sure: 20, ram: 1.94, ramKeep: 2.91, ramNose: 3.07, stall: 4.39, fight: 17.7, sweep: 0.0308, sweepD: 131, worth: 1.39, cells: 0.682, first: 1, big: 3, grab: 0.0536, grabD: 80, grabK: 0.311, grabL: 1.98, crowd: 1.83, res: 60, front: 0.49, rockV: 1.25, seek: 0.185, calm: 0.15, run: 5, hold: 0.6, press: 0.3, herd: 10, ahead: 25, flock: 0.2, scoop: 0.8, turnB: 0.3, share: 35, focus: 12, cover: 32, flow: 1, lead: 22, near: 22, nearV: 9, small: 6, bump: 0.12, bumpR: 2.6, far: 1.4, shy: 1, rush: 1, spare: 0.7, edge: 4 };
+        var TU = { ttd: 2.5, burst: 2.2, give: 0.11, back: 1.02, keep: 1.48, thr: 0.08, bolt: 3.21, nose: 0.133, cone: 0.556, mine: 27.7, rocks: 43.8, early: 0, full: 0.841, kite: 0.218, gem: 0.875, pull: 0.00928, thrA: 0.229, rng: 33.2, bw: 0.0558, esc: 0.758, sure: 20, ram: 1.94, ramKeep: 2.91, ramNose: 3.07, stall: 4.39, fight: 17.7, sweep: 0.0308, sweepD: 131, worth: 1.39, cells: 0.682, first: 1, big: 3, grab: 0.0536, grabD: 80, grabK: 0.311, grabL: 1.98, crowd: 1.83, res: 60, front: 0.49, rockV: 1.25, seek: 0.185, calm: 0.15, run: 5, hold: 0.6, press: 0.3, herd: 10, ahead: 25, flock: 0.2, scoop: 0.8, turnB: 0.3, share: 35, focus: 12, cover: 32, flow: 1, lead: 22, near: 22, nearV: 9, small: 6, bump: 0.12, bumpR: 2.6, far: 1.4, shy: 1, rush: 1, spare: 0.7, edge: 4, mem: 1, bail: 0.6, bigNose: 0.15, deep: 2, shower: 1, showerV: 6, statN: 6, statT: 3, statF: 0.75, statRes: 20, lane: 2, tc: 1, out: -8, band: 1, inner: 16, edgeB: 12, boltB: 2, early1: [6, 5, 3], pad: 8, padC: 0.12, fall: 0.6 };
         // The secondaries, from the game's own table (WEAPON_TYPES): damage,
         // blast radius, speed, ticks until armed (mines: none in Invasion, by the wiki, though
         // the table says 2 and 4 s). Pods work by themselves.
@@ -8153,6 +8153,21 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             if (a.d < nearest) nearest = a.d;
             if (a.d < 70) { near++; dps += a.dps; }
           }
+          // A big one is remembered while it's out of sight, through a death too:
+          // the wave's list (I.far) says where every alien is, not what it is.
+          var seenBig = {}, ghosts = [], inBig = false;
+          if (TU.mem) {
+            B.bigs = B.bigs || {};
+            aliens.forEach(function(a) { if (a.big) { seenBig[a.id] = 1; B.bigs[a.id] = { id: a.id, x: a.x, y: a.y, rad: a.rad, reach: a.reach, dps: a.dps, sv: a.sv, big: true, at: I.now, wave: I.wave }; if (a.d < a.reach + me.rad - TU.inner) inBig = true; } });
+            for (var bk in B.bigs) {
+              var G = B.bigs[bk]; if (seenBig[bk]) continue;
+              if (G.wave !== I.wave || I.left === 0 || I.now - G.at > 90000) { delete B.bigs[bk]; continue; }
+              var nf = null, nd = 1e9;
+              I.far.forEach(function(f) { if (f.rock) return; var fd = hy(wr(f.x - G.x, half), wr(f.y - G.y, half)); if (fd < nd) { nd = fd; nf = f; } });
+              if (nf && nd < 25) { G.x = nf.x; G.y = nf.y; G.at = I.now; } else if (I.far.length && I.now - G.at > 8000) { delete B.bigs[bk]; continue; }
+              G.d = hy(wr(G.x - me.x, half), wr(G.y - me.y, half)); ghosts.push(G);
+            }
+          }
           // ---- fall back ----
           // No shield is fine while there are gems: they take the hits. So it
           // goes by life = shield + gems, how fast that is lost and how fast
@@ -8170,21 +8185,21 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           B.at = I.now; B.tier = me.tier; B.gems = me.gems; B.sh = me.shield; B.life = life;
           if (!bare || me.gems > B.peak) B.peak = me.gems;
           var net = B.loss - B.gain, ttd = net > .5 ? life / net : 99, burst = Math.min(dps, 150) * TU.burst + 12, gone = B.peak - me.gems;
-          if (near && (ttd < TU.ttd || life < burst || bare && I.grow && !(I.now < B.brave) && net > 0 && gone > TU.give * me.gemCap)) {
+          if (near && (inBig && hp < TU.bail || ttd < TU.ttd || life < burst || bare && I.grow && !(I.now < B.brave) && net > 0 && gone > TU.give * me.gemCap)) {
             if (!B.away) { B.peak = me.gems; B.away = true; B.awayAt = I.now; B.awayHp = hp; }
           }
           // (running from something faster gets nowhere, with the energy bar
           // full: after `stall` s without the shield coming back, and with life to
           // spare, it turns on what follows it, gems lost or not, for `fight` s)
           if (B.away && I.now - B.awayAt > TU.stall * 1000) {
-            if (hp < B.awayHp + .12 && nearest < 60 && life > burst * 1.3 && ttd > TU.ttd) { B.away = false; B.brave = I.now + TU.fight * 1000; }
+            if (hp < B.awayHp + .12 && nearest < 60 && life > burst * 1.3 && ttd > TU.ttd && !inBig) { B.away = false; B.brave = I.now + TU.fight * 1000; }
             else { B.awayAt = I.now; B.awayHp = hp; }
           }
 
           // (how much shield it wants back goes by what's about: nearly all of it
           // against a swarm, none against a few weak ones it has the life for)
           var want = TU.esc * Math.min(1, dps / Math.max(1, TU.calm * life));
-          if (B.away && (hp > TU.back || life > burst * 1.6 && ttd > TU.ttd * 2 && hp > want || hp > want && nearest > 75)) B.away = false;
+          if (B.away && !(inBig && hp < .9) && (hp > TU.back || life > burst * 1.6 && ttd > TU.ttd * 2 && hp > want || hp > want && nearest > 75)) B.away = false;
           // ---- what to go for ----
           // (its path ahead, and with that the speed to aim off for)
           for (i = 0; i < aliens.length; i++) { a = aliens[i]; if (a.d > 95) continue; a.tk = alienTrack(a, me, 14, 5, false); a.vx = (a.tk[6].x - a.tk[0].x) / 30; a.vy = (a.tk[6].y - a.tk[0].y) / 30; }
@@ -8218,7 +8233,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             if (a.d > 110) continue;
             if (sc < best) { best = sc; tgt = a; }
           }
-          var hard = tgt && tgt.big && me.tier < TU.big, rock = null, rb = 1e9, bigs = aliens.filter(function(a) { return a.big && a.d < 130; });
+          var hard = tgt && tgt.big && me.tier < TU.big, rock = null, rb = 1e9, bigs = aliens.concat(ghosts).filter(function(a) { return a.big && a.d < 130; });
           // the clean-up after a wave's aliens: the next wave comes when few
           // rocks are left (15, in the recorded match), and they hold little: 0.1
           // gems a small one, 2 a big one. So the small ones go first (a big one
@@ -8233,7 +8248,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           }
           var goal = null, keep = 0, state, mining = false, sweep = null;
           if (B.away) state = "RECOVER";
-          else if (tgt && !(rock && (hard || me.tier < TU.first && rb < tgt.d + (me.tier < 4 && me.gems < me.gemCap ? TU.rocks : 0) - TU.mine))) { state = "FIGHT"; keep = tgt.keep * (tgt.K.ram ? TU.ramKeep : TU.keep); if (TU.far && tgt.big) keep = Math.min(reach(S) + tgt.rad * .4, tgt.reach + me.rad) - TU.edge; }
+          else if (tgt && !(rock && (hard || me.tier < TU.first && rb < tgt.d + (me.tier < 4 && me.gems < me.gemCap ? TU.rocks : 0) - TU.mine))) { state = "FIGHT"; keep = tgt.keep * (tgt.K.ram ? TU.ramKeep : TU.keep); if (TU.far && tgt.big) keep = TU.lane ? Math.min(reach(S) + tgt.rad * .5, tgt.reach + me.rad + TU.out) : Math.min(reach(S) + tgt.rad * .4, tgt.reach + me.rad) - TU.edge; }
           // (a wave's aliens come before the rocks: with none in sight it goes
           // to them, unless what's here is too big for this ship)
           else if (rock && !(I.left > 0 && !hard && me.tier >= TU.first && I.far.some(function(f) { return !f.rock; }))) { state = "MINE"; tgt = rock; keep = 16 + rock.rad; }
@@ -8244,6 +8259,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             for (i = 0; i < I.far.length; i++) {
               var f = I.far[i], fd = hy(wr(f.x - me.x, half), wr(f.y - me.y, half)), fs = fd + ((f.rock ? me.tier >= TU.first : me.tier < TU.first) ? 1e4 : 0);
               // (each its own corner of the map, for rocks; to the aliens together)
+              if (!f.rock && hp < .95) for (j = 0; j < ghosts.length; j++) if (hy(wr(f.x - ghosts[j].x, half), wr(f.y - ghosts[j].y, half)) < 12) fs += 2e4;
               if (f.rock) for (j = 0; j < mates.length; j++) if (hy(wr(f.x - mates[j].x, half), wr(f.y - mates[j].y, half)) < 45 || mates[j].goal && hy(wr(f.x - mates[j].goal.x, half), wr(f.y - mates[j].goal.y, half)) < 25) fs += 70;
               if (fs < fb) { fb = fs; goal = f; }
             }
@@ -8262,6 +8278,21 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           // have come and gone.
           if (B.wave !== I.wave) { B.wave = I.wave; B.seen = false; }
           if (I.left > 0 || aliens.length) B.seen = true;
+          // A shower (wave 4: big rocks falling at twice a ship's speed): no rock
+          // is gone after, it keeps out of their way and shoots what comes at it
+          var fast = 0; I.rocks.forEach(function(r) { if (hy(r.vx, r.vy) > .45 && r.rad > 2) fast++; });
+          if (fast) B.fastAt = I.now;
+          var shower = !!TU.shower && B.fastAt != null && I.now - B.fastAt < 3000;
+          if (shower && !B.away && state !== "FIGHT") {
+            state = "DODGE"; goal = null; tgt = null; keep = 0;
+            var tb0 = 1e9;
+            I.rocks.forEach(function(r) {
+              var rx = wr(r.x - me.x, half), ry = wr(r.y - me.y, half), vx = r.vx - me.vx, vy = r.vy - me.vy, vv = vx * vx + vy * vy, t = vv > 0 ? -(rx * vx + ry * vy) / vv : 0;
+              if (t <= 0 || t > 150) return;
+              var miss = hy(rx + vx * t, ry + vy * t) - r.rad - me.rad; if (miss < 6 && t + miss * 5 < tb0) { tb0 = t + miss * 5; tgt = r; }
+            });
+            rock = tgt;
+          }
           if (I.wave === 8 && !B.seen && !B.away) { state = "READY UP"; tgt = null; keep = 0; goal = null; rock = null; }
           B.target = tgt ? (tgt === rock ? -1 - tgt.id : tgt.id) : null;
           // (falling back, the energy still refills: it shoots what it can from
@@ -8293,13 +8324,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           if (!grab && !B.away && state !== "FIGHT" && me.gems < me.gemCap) {
             var sb = 1e9;
             I.gems.forEach(function(g) {
-              var d = hy(wr(g.x - me.x, half), wr(g.y - me.y, half)); if (had(g) || theirs(g, d, true) || bigs.length && beside(g) || clean && d > TU.near + TU.nearV * g.v) return; var sc = d - g.v * .5 - (B.sweep && hy(wr(g.x - B.sweep.x, half), wr(g.y - B.sweep.y, half)) < 3 ? 8 : 0);
+              var d = hy(wr(g.x - me.x, half), wr(g.y - me.y, half)); if (had(g) || theirs(g, d, true) || bigs.length && beside(g) || (clean || shower) && d > TU.near + TU.nearV * g.v) return; var sc = d - g.v * .5 - (B.sweep && hy(wr(g.x - B.sweep.x, half), wr(g.y - B.sweep.y, half)) < 3 ? 8 : 0);
               if (d < TU.sweepD && d / (me.top * 60) + .4 < 10 - (g.age || 0) && sc < sb) { sb = sc; sweep = g; }
             });
           }
           B.sweep = sweep ? { x: sweep.x, y: sweep.y } : null;
           if (grab) { goal = grab; if (state !== "FIGHT") { if (!B.away) { tgt = null; keep = 0; } state = "PICKUP"; } }
-          if (sweep) { state = "GEMS"; goal = sweep; if (!(clean && rock)) { tgt = null; keep = 0; } }
+          if (sweep) { if (!shower) state = "GEMS"; goal = sweep; if (!((clean || shower) && rock)) { tgt = null; keep = 0; } }
           if (clean && TU.bump && tgt === rock && rock && rock.rad < TU.bumpR && hp > .6) keep = Math.max(8, keep * (.4 + .6 * me.gen / me.genMax));
           mining = !!rock && tgt === rock; B.goal = goal && goal !== grab && goal !== sweep ? { x: goal.x, y: goal.y } : null;
           var sol = tgt ? lead(me, tgt, S, k) : null, R = reach(S);
@@ -8322,6 +8353,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           if (goal) heads.push(Math.atan2(wr(goal.y - me.y, half), wr(goal.x - me.x, half)));
           // (against its drift: the nose straight at a gem close by goes round it)
           if (run && TU.lead) { heads.push(Math.atan2(goy - me.vy * TU.lead, gox - me.vx * TU.lead)); if (then) heads.push(Math.atan2(thy - me.vy * TU.lead, thx - me.vx * TU.lead)); }
+          if (inBig) aliens.forEach(function(a) { if (a.big && a.d < a.reach) { var ba = Math.atan2(-a.ry, -a.rx); heads.push(ba, ba + .5, ba - .5); } });
           if (B.aim != null) heads.push(B.aim);
           // where everything will be, every 4 ticks
           var STEP = 5, M = 14, ms = I.bolts, bx = [], ths = [], rks = [];
@@ -8339,7 +8371,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             if (pts.length > 1 && nr < me.rad + 6) bx.push({ p: pts, r: L.r || .4, dmg: L.dmg });
           }
           aliens.slice().sort(function(p, q) { return p.d - p.dps * .1 - q.d + q.dps * .1; }).slice(0, 8).forEach(function(a) { if (a.d < 80) ths.push({ p: a.tk, front: a.K.front ? TU.front : 0, rad: a.rad, w: Math.min(3, .4 + a.dps / Math.max(60, pool) * 6), ram: !!a.K.ram, hit: Math.min(3, .8 + a.rad * .12) }); });
-          var bgs = bigs.map(function(a) { return { p: a.tk || null, r: Math.min(a.reach + me.rad, reach(S) + a.rad * .4) - TU.edge, w: heavy(a, life) * TU.far, x: wr(a.x - me.x, half), y: wr(a.y - me.y, half) }; });
+          var nearBig = bigs.some(function(a) { return a.d < 90; });
+          var bgs = bigs.map(function(a) { return { p: a.tk || null, r: Math.min(a.reach + me.rad, reach(S) + a.rad * .4) - TU.edgeB, w: heavy(a, life) * TU.far * (inBig ? TU.deep : 1), sv: (a.sv || 0) * 60, w0: heavy(a, life), id: a.id, R: a.reach + me.rad, x: wr(a.x - me.x, half), y: wr(a.y - me.y, half) }; });
           // (rammers: the dash under way, and the one that could start now)
           var rams = [], ramIn = false;
           aliens.forEach(function(a) {
@@ -8351,7 +8384,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           // (a small rock is shoved aside, or broken, by the ship: little shield for
           // the time it saves, when nothing shoots and there is shield to spare)
           var bump = !!TU.bump && !near && hp > .6;
-          for (i = 0; i < I.rocks.length; i++) { rk = I.rocks[i]; var rx = wr(rk.x - me.x, half), ry = wr(rk.y - me.y, half); if (hy(rx, ry) < 30 + rk.rad + 70 * hy(rk.vx, rk.vy)) rks.push({ x: rx, y: ry, vx: rk.vx, vy: rk.vy, rad: rk.rad }); }
+          for (i = 0; i < I.rocks.length; i++) { rk = I.rocks[i]; var rx = wr(rk.x - me.x, half), ry = wr(rk.y - me.y, half); if (hy(rx, ry) < 30 + rk.rad + (shower ? 180 : 70) * hy(rk.vx, rk.vy)) rks.push({ x: rx, y: ry, vx: rk.vx, vy: rk.vy, rad: rk.rad }); }
           // (the more what's about could take off it, the nearer the edge of its
           // gun range it fights from)
           if (TU.hold && tgt && !mining && state === "FIGHT") keep += Math.max(0, R * TU.hold - keep) * Math.min(1, dps / Math.max(1, TU.press * life));
@@ -8378,7 +8411,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
                 var P = bx[i].p; if (j >= P.length) continue;
                 var ax = P[j - 1].x - px, ay = P[j - 1].y - py, ex = P[j].x - q.x - ax, ey = P[j].y - q.y - ay, ee = ex * ex + ey * ey, tt = ee > 0 ? Math.max(0, Math.min(1, -(ax * ex + ay * ey) / ee)) : 0;
                 var gap = hy(ax + ex * tt, ay + ey * tt) - me.rad - bx[i].r;
-                if (gap < 0) { hitB[i] = 1; if (j * STEP <= TU.sure && gap < -.25 * me.rad) dmg += bx[i].dmg; cost += w * (TU.bw + bx[i].dmg / Math.max(25, pool) * TU.bolt); }
+                if (gap < 0) { hitB[i] = 1; if (j * STEP <= TU.sure && gap < -.25 * me.rad) dmg += bx[i].dmg; cost += w * (TU.bw + bx[i].dmg / Math.max(25, pool) * TU.bolt * (nearBig ? TU.boltB : 1)); }
                 else if (gap < 1.2) cost += w * .05 * (1.2 - gap);
               }
               for (i = 0; i < ths.length; i++) {
@@ -8396,18 +8429,35 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               }
               for (i = 0; i < rks.length; i++) {
                 var K2 = rks[i], rd = hy(K2.x + K2.vx * j * STEP - q.x, K2.y + K2.vy * j * STEP - q.y) - K2.rad - me.rad;
-                if (rd < 1.5) cost += (bump && K2.rad < TU.bumpR ? TU.bump : 1) * w * (.35 + TU.rockV * Math.min(2.5, hy(K2.vx - q.vx, K2.vy - q.vy) * K2.rad / 4));
+                if (rd < 1.5) cost += (bump && K2.rad < TU.bumpR ? TU.bump : 1) * w * (.35 + TU.rockV * Math.min(2.5, hy(K2.vx - q.vx, K2.vy - q.vy) * K2.rad / 4)) * (shower ? TU.showerV : 1);
+                else if (shower && rd < TU.pad) cost += w * TU.padC * (TU.pad - rd);
               }
               if (tgt) {
                 var fb2 = B.away || TU.turnB >= 1 || !tgt.K ? 1 : TU.turnB + (1 - TU.turnB) * Math.max(0, (tx0 * mvx + ty0 * mvy) / Math.max(1, hy(tx0, ty0)));
                 var gx = tx0 + tgt.vx * j * STEP - q.x, gy = ty0 + tgt.vy * j * STEP - q.y, gd = hy(gx, gy);
-                var out = (gd - keep) / keep; if (!B.away || mining) cost += (grab ? TU.grabK : B.away ? .5 : 1) * w * .05 * Math.min(4, out > 0 ? out * out * 1.6 + out * .4 : out * out * 1.4);
+                var out = (gd - keep) / keep; if ((!B.away || mining) && keep > 0) cost += (grab ? TU.grabK : B.away ? .5 : 1) * w * .05 * Math.min(4, out > 0 ? out * out * 1.6 + out * .4 : out * out * 1.4);
                 // the nose on the shot while there's energy for it
-                if (loaded && j <= 10 && gd < R + 6) { var ne = Math.abs(sd(q.r, Math.atan2(gy, gx) + off));   var nw = (1 + TU.full * me.gen / me.genMax) * (B.away ? TU.kite : 1) * (tgt.K && tgt.K.ram ? TU.ramNose : 1) * fb2; if (ne < .12) cost -= TU.nose * nw; else if (ne < 1.5) cost -= TU.nose * .35 * (1.5 - ne) / 1.5 * nw; }
+                if (loaded && j <= 10 && gd < R + (tgt.big ? Math.max(6, tgt.rad * .6) : 6)) { var ne = Math.abs(sd(q.r, Math.atan2(gy, gx) + off));   var nw = (1 + TU.full * me.gen / me.genMax) * (B.away ? TU.kite : 1) * (tgt.K && tgt.K.ram ? TU.ramNose : 1) * fb2 * (inBig ? TU.bigNose : 1); if (ne < .12) cost -= TU.nose * nw; else if (ne < 1.5) cost -= TU.nose * .35 * (1.5 - ne) / 1.5 * nw; }
               }
               for (i = 0; i < gems.length; i++) if (!got[i] && hy(wr(gems[i].x - me.x, half) - q.x, wr(gems[i].y - me.y, half) - q.y) < me.rad + 2) { got[i] = 1; cost -= TU.gem * w * (.12 + .035 * gems[i].v) * (B.away ? .5 : 1); }
               if (run && !over) { var sx = q.x - px, sy = q.y - py, s2 = sx * sx + sy * sy, s1 = s2 > 0 ? Math.max(0, Math.min(1, ((gox - px) * sx + (goy - py) * sy) / s2)) : 0; if (hy(gox - px - sx * s1, goy - py - sy * s1) < me.rad + 1) over = j; }
               px = q.x; py = q.y;
+            }
+            // (a big one walks in on a ship that stands still, and getting under
+            // way takes seconds: at the edge of its reach it has to be moving
+            // away as fast as the big one comes, the nose on it or not)
+            if (TU.lane) for (i = 0; i < bgs.length; i++) {
+              var be = bgs[i].p ? bgs[i].p[M] : bgs[i], ox2 = q.x - be.x, oy2 = q.y - be.y, od = Math.max(1, hy(ox2, oy2)), cl = bgs[i].sv - 60 * (q.vx * ox2 + q.vy * oy2) / od, need = bgs[i].R + Math.min(0, TU.out) + Math.max(0, cl) * TU.tc;
+              if (od < need) cost += TU.lane * bgs[i].w0 * Math.min(2, (need - od) / 15);
+              // (and no further off than its own guns reach, when it's the target)
+              else if (tgt && bgs[i].id === tgt.id && !B.away && !grab && !sweep) cost += TU.band * Math.min(2, Math.max(0, od - cl * TU.tc - bgs[i].R - TU.out) / 15);
+            }
+            // (a falling rock crosses the view in 2 s: one still on course for where
+            // this ends up counts too, the sooner the more)
+            if (shower && TU.fall) for (i = 0; i < rks.length; i++) {
+              var F = rks[i], fvx = F.vx - q.vx, fvy = F.vy - q.vy, fv = fvx * fvx + fvy * fvy; if (hy(F.vx, F.vy) < .45) continue;
+              var fx = F.x + F.vx * M * STEP - q.x, fy = F.y + F.vy * M * STEP - q.y, ft = -(fx * fvx + fy * fvy) / fv;
+              if (ft > 0 && ft < 110) { var fm = hy(fx + fvx * ft, fy + fvy * ft) - F.rad - me.rad; if (fm < 5) cost += TU.fall * (1 - ft / 110) * Math.min(1, (5 - fm) / 5); }
             }
             // (off the herd as a whole, by how much it could take)
             if (TU.flock && hdw > 0) cost += TU.flock * Math.min(3, hdw / Math.max(30, life)) * Math.exp(-hy(hdx / hdw - q.x, hdy / hdw - q.y) / 40);
@@ -8441,7 +8491,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           B.aim = pick.a; B.up = pick.up; B.state = state;
           B.why = state === "FIGHT" ? tgt.K.name + " " + (1 + (tgt.lv || 0)) : state === "RECOVER" ? "shield " + Math.round(hp * 100) + "%, " + me.gems + " gems" : "";
           var doomed = least >= pool && least > 0, use = arm(B, I, { hp: hp, near: near, doomed: doomed, fighting: state === "FIGHT" && !!whom });
-          return { use: use ? { i: use.i, code: use.c, name: use.w.n } : null, aim: aim, up: pick.up, glide: pick.gl, fire: fire, state: state, why: B.why, dodging: pick.hits, target: B.target, near: near, life: Math.round(life), burst: Math.round(burst), ttd: Math.round(ttd * 10) / 10,
+          return { pressed: inBig || shower || ghosts.length > 0, use: use ? { i: use.i, code: use.c, name: use.w.n } : null, aim: aim, up: pick.up, glide: pick.gl, fire: fire, state: state, why: B.why, dodging: pick.hits, target: B.target, near: near, life: Math.round(life), burst: Math.round(burst), ttd: Math.round(ttd * 10) / 10,
             // certain to die: every way out there is takes more than it has left
             doomed: doomed };
         }
@@ -8472,7 +8522,25 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           for (var half = 1; half <= 2; half++) for (var i = 0; i < ORDER.length; i++) if ((levels[ORDER[i]] || 0) < Math.ceil(max * half / 2)) return ORDER[i];
           return null;
         }
-        return { create: create, tick: tick, phys: phys, lead: lead, kind: kind, lv: lv, nextShip: nextShip, nextStat: nextStat, AL: AL, WP: WP, TU: TU };
+        // What to buy now: { ship: 1 }, { stat: n } or null. The next ship at a
+        // full bar, always. Before the last ship a few stats too, while the
+        // next one is still far off: gems held back do little against a boss,
+        // a point of speed helps out of its reach. In turn: ship speed, shot
+        // speed, energy (20 duels with a Fortress: no deaths, 4 without). From
+        // tier 5 more gems stay aboard: the swarms there hit harder.
+        function spend(B, o) {
+          if (o.next && o.gems >= o.cap) return { ship: 1 };
+          var cost = 5 * o.tier, n = 0, i, s = nextStat(o.levels, o.tier);
+          for (i = 0; i < 8; i++) n += o.levels[i] || 0;
+          if (o.next && !o.doomed) {
+            if (o.tier < TU.statT || o.wave < 2 || n >= TU.statN || o.gems < cost + TU.statRes * (o.tier > 4 ? 3 : 1) || o.gems > TU.statF * o.cap) return null;
+            var L = TU.early1, most = Math.min(Math.ceil(TU.statN / 2), o.tier);
+            for (var k = 1; k <= most; k++) for (i = 0; i < L.length; i++) if ((o.levels[L[i]] || 0) < k) return { stat: L[i] };
+            return null;
+          }
+          return s != null && o.gems >= cost + (o.doomed ? 0 : TU.res) ? { stat: s } : null;
+        }
+        return { spend: spend, create: create, tick: tick, phys: phys, lead: lead, kind: kind, lv: lv, nextShip: nextShip, nextStat: nextStat, AL: AL, WP: WP, TU: TU };
       })();
       /*}INVCORE*/
       // ---- Invasion Pilot ----
@@ -8606,7 +8674,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         if (IV.keyed) { IV.why = "this run counts for the rankings: rejoin with the pilot on"; return null; }
         var W = duWorld(), mid = myId(), ms = mid != null ? _synStat[mid] : null;
         if (!W) { IV.why = "reading the game"; return null; }
-        if (!ms || !ms.alive) { IV.why = "waiting to respawn"; IV.B = null; ivRespawn(now); return null; }
+        if (!ms || !ms.alive) { IV.why = "waiting to respawn"; if (IV.B) { var kept = IV.B.bigs; IV.B = InvCore.create(); IV.B.bigs = kept; } ivRespawn(now); return null; }
         var mc = duCtlById(W, mid) || W.me, sp = duSpec(mc, W.g);
         if (!sp) { IV.why = "reading your ship"; return null; }
         if (now - ms.ts > 1500) { IV.why = "no news from the server"; return null; }
@@ -8665,16 +8733,17 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         }
         IV.next = next;
         var P = upgradePanel(g, hudOf(g));
-        if (next && !(doomed && gems < cap)) {
+        var buy = InvCore.spend(IV.B, { next: next, gems: gems, cap: cap, tier: tier, levels: lv, wave: IV.wave, doomed: doomed });
+        if (next && !(doomed && gems < cap) && !(buy && buy.stat != null)) {
           if (gems < cap || g.mode.shipCanUpgrade && g.mode.shipCanUpgrade() === false || !P) return;
           var b = P.buttons.filter(function(x) { return x && x.type && x.type.code === next && typeof x.buttonPressed === "function"; })[0];
           if (b) { b.buttonPressed(); hkToast(shipName(next), "Invasion Pilot"); IV.upAt = now + 2500; }
           return;
         }
         // (gems stand in for shield when it's gone: some always stay aboard)
-        if (!doomed && IV.out && IV.out.near && ms.shield < IV.mine.shieldMax * .3) return;
+        if (!doomed && !next && IV.out && IV.out.near && ms.shield < IV.mine.shieldMax * .3) return;
         var st = InvCore.nextStat(lv, tier), A2 = gameAct();
-        if (st != null && gems >= 5 * tier + (doomed ? 0 : InvCore.TU.res)) { if (A2 && typeof A2.snd.upgradeSpec === "function") A2.snd.upgradeSpec(st); else if (_aegisWS && _aegisWS.readyState === 1) _aegisWS.send(JSON.stringify({ name: "upgrade_spec", data: st })); return; }
+        if (buy && buy.stat != null) { st = buy.stat; if (A2 && typeof A2.snd.upgradeSpec === "function") A2.snd.upgradeSpec(st); else if (_aegisWS && _aegisWS.readyState === 1) _aegisWS.send(JSON.stringify({ name: "upgrade_spec", data: st })); return; }
         if (st == null && gems >= cap && P && g.mode.shipCanBuyLife && g.mode.shipCanBuyLife() && A2 && typeof A2.snd.buyLife === "function") { A2.snd.buyLife(); hkToast("Extra life", "Invasion Pilot"); IV.upAt = now + 3000; }
       }
       // back in after a death: the game's own Continue, then Respawn, each once

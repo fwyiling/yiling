@@ -5,7 +5,7 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.8.5 (the app: 1.7.5, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.8.6 (the app: 1.7.6, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
@@ -78,6 +78,15 @@ Starblast's Christmas release rebuilt the game: three.js r187 now ships inline i
 
 ### 2.6.5 (app 1.5.5): the 2026-12-23 release
 - Names scrambled again; 26 client names mapped with `tools/remap-names.js` (scene `CS0n4r` -> `CxMl8z`, world `h5bGDM` -> `NE6VqU`, player ship `Y5OEvW` -> `kGRXJ5`), `index.js` updated. Nothing else needed.
+
+### 2.8.6 (app 1.7.6): the Fortress, wave 4's shower, stats before the last ship
+Recording (2026-12-23 22:14, waves 1-4): both deaths to wave 3's Fortress in a Mercury with no stat bought and 113 gems aboard. It flew in at full speed after gems, traded shots 24-34 away until its shield was gone, and after the respawn flew straight back.
+- **Measured, now in `sim.js`:** the Fortress aims where you will be (0.03 rad off, its own speed in the shot); a rock takes about 5 x radius^2 x speed (5 samples); wave 4 is size 40 rocks falling at 42 a second, about one a second, 21 seen by 27 s, where the recording ends (so its aliens are still the wiki's word). Packet 100: a shot's angle is the float at byte 26 of its 32. Aliens are seen to about 100 x 75.
+- **Big aliens:** fought from the edge of both reaches, never standing still: at the end of the lookahead it must be moving off as fast as the big one comes (`lane`, `tc`), and be no further off than its guns reach (`band`, `out`). Inside (`inBig`): out first, shots count double (`boltB`), falls back under 60% shield (`bail`). Remembered out of sight and through a death (`B.bigs`), not gone back to until the shield is up.
+- **Shower:** state DODGE while rocks fall fast: no rock is gone after, only what comes at it is shot (`showerV`, `pad`, `fall`).
+- **Stats:** `InvCore.spend` decides for both client and simulator. The next ship at a full bar; before that, from tier 3 and wave 2, up to 6 stats: ship speed, shot speed, energy regen, while the bar is under 75% (20 gems stay aboard, 60 from tier 5). They're lost with the next ship.
+- **Simulator, unseen seeds, 2.8.5 against 2.8.6:** a Fortress alone, 5 minutes: 3.3 / 0.1 deaths, killed 3 of 10 both (the old one was mostly out of lives by then). Wave 3's swarm (24 runs): 0.92 / 0.25, and 0.92 with the new flying but no stats. Wave 4 in a Mercury (8 runs): 0.50 / 0.13. Waves 5-7 and 10: the same within the noise. Not flown on the live server.
+- `boss.js <seed> <runs>`: waves 3 and 4 and the Fortress alone, on 4 cores. `TRACE=1` prints a run of `sim.js` twice a second.
 
 ### 2.8.5 (app 1.7.5): wingmen stay with other players; four that don't stop each other; gems flown over
 - **Other players:** the leave-when-someone-comes rule is gone (the user's wish). How many go in is worked out once, before the first: 5 ships in all, so 1 of the lobby's 6 places stays free (`SQ.want`). Once in, they stay. Everything else about the squad's limits stands.
