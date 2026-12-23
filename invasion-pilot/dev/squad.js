@@ -3,15 +3,17 @@
 // same lobby, fly, share targets and leave when they should; not how a real
 // match goes.
 //   CL=<client> GAME=<index.js> OUT=<dir> SECS=50 node squad.js
+//   PRE=25 seconds before the aliens come and the lobby closes; UNLISTED=1 it
+//   isn't on the game's server list; POW=18 the join puzzle; REC=<file> the saved recording
 //   LIMIT=2 the server takes 2 ships from one network; STRANGER=30 another
 //   player turns up after 30 s; MANUAL=1 you fly yourself; OVER=1 wing 1 loses its lives
 const M = require('../../duel-pilot/dev/mock'), fs = require('fs'), D = require('./ships.json');
-const E = process.env, CL = E.CL || __dirname + '/../../clients/studio-client.user.js', OUT = E.OUT || '/tmp', SECS = +E.SECS || 50, SYS = 4242;
+const E = process.env, CL = E.CL || __dirname + '/../../clients/studio-client.user.js', OUT = E.OUT || '/tmp', SECS = +E.SECS || 50, PRE = +E.PRE || 25, SYS = 4242;
 const src = fs.readFileSync(__dirname + '/../../clients/studio-client.user.js', 'utf8');
 const C = new Function(src.slice(src.indexOf('/*{INVCORE*/'), src.indexOf('/*}INVCORE*/')) + 'return InvCore')();
 const HALF = 160, wr = d => ((d + HALF) % (2 * HALF) + 2 * HALF) % (2 * HALF) - HALF, hy = Math.hypot, at = (v, l) => Array.isArray(v) ? v[Math.min(l, v.length - 1)] : v, lo = r => Array.isArray(r) ? r[0] : r;
 const CODE = +E.SHIP || 402, T = D.ships[CODE], sp = { top: .004 * lo(T.specs.ship.speed), inr: Math.exp(Math.log(.5) / (3000 / lo(T.specs.ship.acceleration))), turn: .15 * lo(T.specs.ship.rotation) / 100, shield: lo(T.specs.shield.capacity), sreg: lo(T.specs.shield.reload), gen: lo(T.specs.generator.capacity), greg: lo(T.specs.generator.reload) };
-const ships = {}, aliens = [], rocks = [], gems = [], bolts = [], log = [], joins = []; let tick = 1000, id = 100, t0 = Date.now(), n = 0, wave = 1, split = 0, looks = 0;
+const ships = {}, aliens = [], rocks = [], gems = [], bolts = [], log = [], joins = []; let tick = 1000, id = 100, t0 = Date.now(), n = 0, wave = 0, split = 0, looks = 0;
 const addA = (c, x, y) => { const A = D.aliens[c]; aliens.push({ id: id++, c, x: wr(x), y: wr(y), vx: 0, vy: 0, r: 0, hp: at(A.shield, 0), max: at(A.shield, 0), rad: A.rad * at(A.scale, 0) * .8, next: tick + 60 }); };
 const swarm = () => { for (let i = 0; i < 10; i++) addA(10 + i % 2, (Math.random() - .5) * 160, (Math.random() - .5) * 160); };
 for (let i = 0; i < 20; i++) rocks.push({ id: id++, x: (Math.random() - .5) * 320, y: (Math.random() - .5) * 320, vx: .03, vy: .02, size: 40, hp: 40 });
@@ -31,7 +33,7 @@ function step() {
   each(aliens, a => { if (a.hp > 0) return true; a.last.kills++; all(pk(8, b => { b[0] = 222; b.writeUInt16LE(a.id, 2); b.writeUInt16LE(a.last.id, 4); b.writeUInt16LE(10, 6); })); for (let i = 0; i < 3; i++) drop(a.x + i * 2 - 2, a.y, 5); return false; });
   each(rocks, r => { if (r.hp > 0) return true; all(pk(4, b => { b[0] = 112; b.writeUInt16LE(r.id, 2); })); drop(r.x, r.y, 6); drop(r.x + 2, r.y, 6); return false; });
   each(gems, g => { for (const s of S) if (s.gems < 320 && hy(wr(g.x - s.x), wr(g.y - s.y)) < T.radius + 2) { s.gems = Math.min(320, s.gems + g.v); s.got += g.v; all(pk(4, b => { b[0] = 121; b[1] = s.id; b.writeUInt16LE(g.id, 2); })); return false; } return tick - g.t < 600; });
-  if (!aliens.length && S.length) { wave++; swarm(); }
+  if (!aliens.length && S.length && Date.now() - t0 > PRE * 1000) { wave++; swarm(); }
   aliens.forEach(a => { const s = S.slice().sort((p, q) => hy(wr(p.x - a.x), wr(p.y - a.y)) - hy(wr(q.x - a.x), wr(q.y - a.y)))[0]; if (!s) return; const A = D.aliens[a.c], dx = wr(s.x - a.x), dy = wr(s.y - a.y), d = hy(dx, dy), to = Math.atan2(dy, dx) + (d < 25 ? 2 : 0), v = .004 * at(A.speed, 0); a.r += Math.atan2(Math.sin(to - a.r), Math.cos(to - a.r)) * .05; a.vx += (Math.cos(a.r) * v - a.vx) * .04; a.vy += (Math.sin(a.r) * v - a.vy) * .04; a.x = wr(a.x + a.vx); a.y = wr(a.y + a.vy);
     if (tick > s.safe && tick >= a.next && d < 55) { a.next = tick + 60 / at(A.rate, 0); const b = { id: id++ & 65535, x0: a.x, y0: a.y, a: Math.atan2(dy, dx) + (Math.random() - .5) * .2, S: at(A.laser_speed, 0), vx: 0, vy: 0, age: 0, d: at(A.damage, 0) }; bolts.push(b); volley(0, 120, [b]); } });
 }
@@ -50,17 +52,21 @@ function news() {
 let next = 7;
 function server(ws) {
   let s = null; const js = (name, data) => ws.send(JSON.stringify({ name, data }));
+  // (POW=<bits>: the server's join puzzle, as the live one sends it; the answer is checked)
+  const ch = E.POW ? { c: 'mock' + (Math.random() * 1e9 | 0), d: +E.POW } : null; if (ch) setTimeout(() => js('challenge', ch), 50);
   ws.onMessage(m => { if (typeof m !== 'string') return; if (/^\d+$/.test(m)) { if (s) { s.word = +m; s.words++; } return; } if (m === 'ping') return ws.send('pong'); let j; try { j = JSON.parse(m); } catch (e) { return; }
-    if (j.name === 'ojct:4' && !s) { const d = j.data, L = Object.values(ships); joins.push({ name: d.player_name, mode: d.mode, pref: d.preferred, key: d.ecp_key || null });
+    if (j.name === 'ojct:4' && !s) { const d = j.data, L = Object.values(ships); let pow = null; if (ch) { const q = d.pow, h = q && require('crypto').createHash('sha256').update(q.c + ':' + q.n).digest(); pow = !!q && q.c === ch.c && h.readUInt32BE(0) >>> (32 - ch.d) === 0; } joins.push({ t: +((Date.now() - t0) / 1000).toFixed(1), pow,  name: d.player_name, mode: d.mode, pref: d.preferred, key: d.ecp_key || null });
+      if (wave > 0) { js('cannot_join', {}); ws.close(); return; }
       if (E.LIMIT && L.length >= +E.LIMIT) { js('error', 'Too many players from your network are already in this game.'); ws.close(); return; }
       s = { id: next++, ws, name: d.player_name, word: 0, words: 0, x: L.length * 12, y: 0, vx: 0, vy: 0, r: 0, stun: 0, fric: 1, top: sp.top, inr: sp.inr, turn: sp.turn, shield: sp.shield, gen: sp.gen, gems: 0, alive: true, next: 0, safe: tick + 300, shots: 0, hits: 0, kills: 0, deaths: 0, got: 0, in: false }; ships[s.id] = s;
       js('welcome', { version: 92, seed: 4994, size: 2 * HALF, systemid: SYS, region: 'Europe', mode: { id: 'invasion', map_size: 32, rcs_toggle: true, max_level: 7, crystal_capacity: [20, 80, 180, 320, 500, 720, 980, 1280] } }); }
     else if (j.name === 'enter' && s) js('entered', { shipid: s.id, team: 0 });
-    else if (j.name === 'respawn' && s) { if (!s.in && !aliens.length) swarm(); s.in = true; if (!s.alive) Object.assign(s, { alive: true, shield: sp.shield, gems: 0, x: 0, y: 0, vx: 0, vy: 0, safe: tick + 300 }); } });
+    else if (j.name === 'respawn' && s) { s.in = true; if (!s.alive) Object.assign(s, { alive: true, shield: sp.shield, gems: 0, x: 0, y: 0, vx: 0, vy: 0, safe: tick + 300 }); } });
   ws.onClose(() => { if (s) { s.leftAt = (Date.now() - t0) / 1000 | 0; log.push(s); delete ships[s.id]; } });
 }
 (async () => {
   const sim = [{ location: 'Europe', address: '10.0.0.1:3002', systems: [{ name: 'Alpha', id: SYS, mode: 'invasion', players: 1, survival: false, time: 60, unlisted: false, open: true }] }];
+  setInterval(() => { sim[0].systems[0].open = wave === 0; }, 200); if (E.UNLISTED) sim[0].systems[0].id = 999;
   const L = await M.launch({ client: CL, server, sim, viewport: { width: 1100, height: 640 }, args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'], wait: 4000, preInit: "try{localStorage.setItem('STUDIO_crossover','0');localStorage.setItem('STUDIO_inv',JSON.stringify({warned:true}));localStorage.setItem('STUDIO_fastctl','1')}catch(e){}; (function(){ // (a number is sent as text, as a real socket does)\nvar S=WebSocket.prototype.send;WebSocket.prototype.send=function(d){return S.call(this,typeof d==='number'?String(d):d)}})();" });
   const p = L.page; await p.evaluate(m => { if (!m) __synInv.set(true); __synSquad.set(true); }, E.MANUAL);
   await p.evaluate(() => document.querySelector('#play').click()); t0 = Date.now(); n = 0; setInterval(news, 50);
@@ -69,6 +75,7 @@ function server(ws) {
   let over = false;
   for (let i = 0; i < 5; i++) { await p.waitForTimeout(SECS * 200); console.log(((Date.now() - t0) / 1000 | 0) + 's', JSON.stringify(await see())); if (E.OVER && i === 2 && !over) { over = true; const f = p.frames().find(f => /yc-wing:1/.test(f.name())); await f.evaluate(() => location.reload()); } }
   await p.screenshot({ path: OUT + '/squad.png' }); clearInterval(poll);
+  if (E.REC) { const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.evaluate(() => __synInv.saveRec())]); await dl.saveAs(E.REC); }
   console.log('joins', JSON.stringify(joins)); log.concat(Object.values(ships)).forEach(s => console.log(' ', s.id, s.name, 'words', s.words, 'shots', s.shots, 'hits', s.hits, 'kills', s.kills, 'gems', s.got, 'deaths', s.deaths, s.leftAt != null ? 'left at ' + s.leftAt + 's' : ''));
   console.log('all on different targets', split, 'of', looks, 'looks | errors', L.errs().slice(0, 4).join(' | ') || 'none'); await L.browser.close(); process.exit(0);
 })();

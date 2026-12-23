@@ -10,6 +10,7 @@ const wr = d => ((d + HALF) % (2 * HALF) + 2 * HALF) % (2 * HALF) - HALF, med = 
 const GUN = { 10: 'Rockets', 11: 'Missiles', 12: 'Torpedo', 20: 'Space Mines', 21: 'Heavy Mines', 40: 'Mining Pod', 41: 'Attack Pod', 42: 'Defense Pod', 90: 'Power Cells', 91: 'Shield Cells' };
 const nmOf = (c, l) => (D.aliens[c] ? D.aliens[c].name : 'alien ' + c) + ' ' + (l + 1), count = l => Object.entries(l.reduce((a, k) => (a[k] = (a[k] || 0) + 1, a), {})).map(([k, v]) => v + ' ' + k).join(', ');
 let o = nl + 1; console.log('client', H.client, 'half map', HALF);
+if (H.squad) { console.log('squad:'); H.squad.slice(1).concat(H.squad[0]).forEach(q => console.log('  ' + new Date(q.at).toISOString().slice(11, 21), q.n ? 'wing ' + q.n : 'squad ', q.st, q.why ? '| ' + q.why : '')); }
 H.matches.forEach((M, mi) => {
   const end = o + M.bytes, waves = [], al = {}, kinds = {}, rocks = {}, gone = [], drops = {}, shots = {}, fired = {}; const shotBy = {}, hurt = [], think = [], dead = []; let sh = null, off = {}; let me = null, w = null, n = 0, last = 0, deaths = 0, picked = 0;
   for (; o + 6 <= end;) {

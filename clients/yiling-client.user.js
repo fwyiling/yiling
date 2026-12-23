@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Yiling Client
 // @namespace    yiling
-// @version      2.8.0
+// @version      2.8.1
 // @description  Starblast.io client: smoother frames, FOV zoom and wide view, full map radar with names, big radar, ESP, Aim Assist, Dodge Assist, Duel Pilot, combat hotkeys, auto upgrade, allies & enemies marks, low-poly gems and asteroids. \ opens the settings (with a guide).
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -1519,7 +1519,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1";
   }
   FXV.lightfx = LS("effets") === "0";
-  window.__studio = { version: "2.8.0", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.8.1", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
   var OL = new WeakMap(), OLS = [];
   CORE.whenClass(function(p) {
     return typeof p.getInstance === "function" && /new THREE\.Mesh\(this\.[\w$]+,/.test(String(p.getInstance));
@@ -11164,6 +11164,11 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             return false;
           }
           j.data.player_name = WG.name;
+          var w2 = WG.squad && WG.squad.wings[WG.n - 1];
+          if (w2) {
+            w2.asked = true;
+            WG.squad.say(WG.n, "asked the server");
+          }
         }
         if (IV.on && (j.data.mode === "invasion" || j.data.preferred)) {
           j.data.ecp_key = null;
@@ -11306,11 +11311,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         var L = IV.recs.filter(function(R) {
           return R.n > 0;
         }), v = window.__studio && window.__studio.version;
-        if (!L.length) {
+        var sqL = SQ && SQ.log.length ? SQ.log.slice() : null;
+        if (sqL) sqL.unshift({ at: Date.now(), n: 0, st: "saved", why: SQ.note });
+        if (!L.length && !sqL) {
           hkToast("Nothing recorded yet: play an Invasion match first", "Invasion recorder");
           return null;
         }
-        var head = new TextEncoder().encode(JSON.stringify({ format: 1, client: v || "", half: L[L.length - 1].half || _aegisMapHalf || 0, matches: L.map(function(R) {
+        var head = new TextEncoder().encode(JSON.stringify({ format: 1, client: v || "", half: L.length && L[L.length - 1].half || _aegisMapHalf || 0, squad: sqL || void 0, matches: L.map(function(R) {
           return { bytes: R.n, at: R.at, rcs: R.rcs, other: R.other, full: R.full };
         }) }) + "\n");
         var blob = new Blob([head].concat(L.map(function(R) {
@@ -11585,7 +11592,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         P.on = P.alive = out != null;
         P.ctl = IV.ctl;
       };
-      var WG = window.__ycWing || null, SQ = WG ? WG.squad : window.__synSquad = { on: false, sys: null, note: "", m: {}, wings: [] };
+      var WG = window.__ycWing || null, SQ = WG ? WG.squad : window.__synSquad = { on: false, sys: null, note: "", m: {}, wings: [], log: [] };
       IV.squad = SQ;
       function sqPublish() {
         var now = Date.now(), id = myId(), ms = id != null ? _synStat[id] : null;
@@ -11623,11 +11630,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         }
       }, 60);
       if (WG) (function wingman() {
-        var W0 = SQ && SQ.wings[WG.n - 1], began = false, t0 = Date.now();
+        var W0 = SQ && SQ.wings[WG.n - 1], began = false, readyAt = 0, t0 = Date.now();
         if (!W0) return;
         function say(st, why) {
+          if (W0.st === st && !why) return;
           W0.st = st;
           if (why) W0.why = why;
+          SQ.say(WG.n, st, why);
         }
         IV.readout = false;
         IV.warned = true;
@@ -11638,23 +11647,54 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             else {
               say("joining");
             }
-          } else if (j.name === "entered") say("flying");
-          else if (j.name === "cannot_join") say("refused", "the lobby is full");
+          } else if (j.name === "entered") {
+            W0.in = true;
+            say("flying");
+          } else if (j.name === "cannot_join") say("refused", "the lobby is full");
           else if (j.name === "error") say("refused", String(j.data).slice(0, 120));
         };
+        var ev = setInterval(function() {
+          var m = document.querySelector(".modal"), p = m && m.style.display === "block" && began && m.querySelector(".modalbody p");
+          if (!p || W0.st === "refused") return;
+          clearInterval(ev);
+          say(W0.asked ? "refused" : "notfound", String(p.textContent).slice(0, 120));
+        }, 300);
         var iv = setInterval(function() {
-          var g = getGS(), b = document.querySelector("#play");
           if (began) return clearInterval(iv);
           if (Date.now() - t0 > 6e4) {
             clearInterval(iv);
             say("refused", "the game didn't load");
             return;
           }
-          if (!g || !b || document.readyState === "loading" || Date.now() - t0 < (document.readyState === "complete" ? 2500 : 9e3)) return;
+          var g = getGS(), h = null;
+          if (!g || document.readyState === "loading") return;
+          for (var k in g) {
+            var v = g[k];
+            if (v && Array.isArray(v.game_modes) && v.game_modes.length && typeof v.startGame === "function") {
+              h = v;
+              break;
+            }
+          }
+          if (!h || !g.display || typeof g.display.kill !== "function" || !g[GN.scene]) return;
+          if (!readyAt) {
+            readyAt = Date.now();
+            return;
+          }
+          if (Date.now() - readyAt < 700) return;
           began = true;
           clearInterval(iv);
+          var id = String((h.game_modes[0] || {}).id);
+          if (id !== "join" && id !== "private") {
+            say("notfound", "the game's menu didn't take the lobby's link (" + id + ")");
+            return;
+          }
+          h.selectedMode = 0;
           say("joining");
-          b.click();
+          try {
+            h.startGame();
+          } catch (e) {
+            say("notfound", "start: " + (e && e.message || e));
+          }
         }, 250);
       })();
       else (function lead2() {
@@ -11684,8 +11724,47 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           w.el = null;
           delete SQ.m[w.n];
         }
-        function spawn(n) {
-          var w = { n, st: "loading", why: "", el: null, loads: 0, at: Date.now() }, d = document.createElement("div"), f = document.createElement("iframe"), nm = String((getGS() || {}).player_name || "YILING").trim().slice(0, 13);
+        SQ.say = function(n, st, why) {
+          SQ.log.push({ at: Date.now(), n, st, why: why || void 0 });
+          if (SQ.log.length > 150) SQ.log.shift();
+          try {
+            localStorage.setItem("STUDIO_squadlog", JSON.stringify(SQ.log));
+          } catch (e) {
+          }
+        };
+        try {
+          var old = JSON.parse(localStorage.getItem("STUDIO_squadlog") || "[]");
+          if (Array.isArray(old)) SQ.log = old;
+        } catch (e) {
+        }
+        function look() {
+          var sys = SQ.sys;
+          fetch("https://starblast.io/simstatus.json", { cache: "no-store" }).then(function(q) {
+            return q.json();
+          }).then(function(L) {
+            var y = null;
+            L.forEach(function(v) {
+              (v.systems || []).forEach(function(x) {
+                if (String(x.id) === sys) y = x;
+              });
+            });
+            if (SQ.sys !== sys) return;
+            var was = SQ.listed;
+            SQ.listed = y ? y.open === false ? "closed" : "open" : "no";
+            if (was !== SQ.listed) SQ.say(0, "server list: " + SQ.listed, y ? "time " + y.time + ", players " + y.players : "");
+          }, function() {
+            if (SQ.listed == null) {
+              SQ.listed = "no";
+              SQ.say(0, "server list: failed");
+            }
+          });
+        }
+        function server() {
+          var m = /^wss?:\/\/([\w.-]+?)(?:\.starblast\.io)?:(\d+)/.exec(String((window.__synWelcome || {}).url || ""));
+          return m ? (/^\d+-\d+-\d+-\d+$/.test(m[1]) ? m[1].replace(/-/g, ".") : m[1]) + ":" + m[2] : null;
+        }
+        function spawn(n, straight) {
+          var w = { n, straight, asked: false, st: "loading", why: "", el: null, loads: 0, at: Date.now() }, d = document.createElement("div"), f = document.createElement("iframe"), nm = String((getGS() || {}).player_name || "YILING").trim().slice(0, 13);
           SQ.wings[n - 1] = w;
           d.className = "yc-wing";
           d.innerHTML = '<div class="h"><b>WING ' + n + "</b><span></span></div>";
@@ -11693,13 +11772,22 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           f.setAttribute("tabindex", "-1");
           f.setAttribute("aria-hidden", "true");
           f.onload = function() {
-            if (++w.loads > 1) {
+            w.loads++;
+            if (w.in) {
               w.st = "out";
               w.why = "out of lives";
+              SQ.say(n, "out", w.why);
               drop(w);
+            } else if (w.loads > 1) {
+              SQ.say(n, "its page loaded again", "load " + w.loads);
+              if (w.loads > 4) {
+                w.st = "refused";
+                w.why = "its page keeps reloading";
+              }
             }
           };
-          f.src = location.origin + "/#" + SQ.sys;
+          f.src = location.origin + "/#" + SQ.sys + (straight ? "@" + server() : "");
+          SQ.say(n, "sent in", straight ? "straight to the server" : "by the lobby's number");
           d.appendChild(f);
           box.appendChild(d);
           w.el = d;
@@ -11732,9 +11820,12 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           if (SQ.sys !== String(sys)) {
             clear();
             SQ.sys = String(sys);
-            SQ.done = false;
+            SQ.done = SQ.shut = false;
             SQ.at = now;
+            SQ.lookAt = 0;
+            SQ.listed = null;
             SQ.note = "checking the lobby";
+            SQ.say(0, "in a lobby", "wave " + IV.wave);
           }
           var coming = SQ.wings.some(function(x) {
             return x.el && (x.st === "loading" || x.st === "joining" || x.st === "flying" && !SQ.m[x.n]);
@@ -11749,6 +11840,21 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             SQ.note = "another player is in this lobby";
             return;
           }
+          var shut = SQ.listed === "closed" || IV.wave > 0 && IV.left > 0;
+          if (!SQ.done && SQ.wings.length < 3 && !shut && SQ.listed !== "open" && now - SQ.lookAt > 1500) {
+            SQ.lookAt = now;
+            look();
+          }
+          SQ.wings.forEach(function(x) {
+            if (x.el && x.st === "notfound") {
+              x.el.remove();
+              if (!x.straight && server() && !shut) spawn(x.n, true);
+              else {
+                x.el = null;
+                x.st = "refused";
+              }
+            }
+          });
           SQ.wings.forEach(function(x) {
             if (x.el && x.st === "loading" && now - x.at > 75e3) {
               x.st = "refused";
@@ -11759,20 +11865,27 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               SQ.done = true;
             }
           });
-          if (!SQ.done && !alien && now - SQ.at > 6e3 && !coming && SQ.wings.length < 3) {
+          if (!SQ.done && shut && SQ.wings.length < 3) {
+            SQ.done = true;
+            SQ.shut = true;
+            SQ.say(0, "too late", "wave " + IV.wave + ", list " + SQ.listed);
+            if (!SQ.wings.length) hkToast("This lobby has closed. Turn Squad on first, then join a new one", "Squad");
+          }
+          if (!SQ.done && !alien && now - SQ.at > 1200 && (SQ.listed === "open" || SQ.listed === "no" && now - SQ.at > 5e3 && server()) && SQ.wings.length < 3) {
             if (!box) {
               sqStyle();
               box = document.createElement("div");
               box.id = "yc-squad";
               document.body.appendChild(box);
             }
-            spawn(SQ.wings.length + 1);
+            spawn(SQ.wings.length + 1, SQ.listed !== "open");
           }
           var up = SQ.wings.filter(function(x) {
             return x.el;
           }).length, bad = SQ.wings.filter(function(x) {
             return !x.el && x.why;
           })[0];
+          if (SQ.shut && !SQ.wings.length) SQ.note = "this lobby has closed (it does when the aliens come): leave Squad on and join a new one";
           if (SQ.wings.length) SQ.note = up + " of 3 with you" + (bad ? " \xB7 wing " + bad.n + ": " + bad.why : "");
           SQ.wings.forEach(function(x) {
             if (!x.el) return;

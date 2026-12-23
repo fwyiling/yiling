@@ -5,7 +5,7 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.8.0 (the app: 1.7.0, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.8.1 (the app: 1.7.1, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
@@ -78,6 +78,11 @@ Starblast's Christmas release rebuilt the game: three.js r187 now ships inline i
 
 ### 2.6.5 (app 1.5.5): the 2026-12-23 release
 - Names scrambled again; 26 client names mapped with `tools/remap-names.js` (scene `CS0n4r` -> `CxMl8z`, world `h5bGDM` -> `NE6VqU`, player ship `Y5OEvW` -> `kGRXJ5`), `index.js` updated. Nothing else needed.
+
+### 2.8.1 (app 1.7.1): the wingmen get in
+- The wingman pressed Play before the menu was wired up: the form was sent, the page loaded again and that was taken for "out of lives". It now waits for the menu object, `display` and the scene, then calls the menu's own `startGame()`; a reload before joining doesn't count.
+- Invasion lobbies close when the aliens come (about 2 minutes in; `open` in `simstatus.json`): all three are sent in at once, about a second after you're in. A lobby not on the list yet is joined by the game's `#id@ip:port` link.
+- Every step is in `__synSquad.log` (kept in `STUDIO_squadlog`), saved with the recording and printed by `read-rec.js`. `squad.js`: PRE, UNLISTED, POW, REC.
 
 ### 2.8.0 (app 1.7.0): the squad, and run and gun the owner's way
 - **Squad** (\ panel > Combat, off at every start; `window.__synSquad`): up to 3 wingmen in your Invasion lobby. Each is the real game page in a small iframe (`yc-wing:<n>:<systemid>:<name>`, `/#systemid`), started by the menu's own Play, so joining (proof of work included) is the game's own. The first block of the client sets up such a window: silent, 30 steps a second, drawn 5 times a second, no ad scripts. `InvCore` gets `I.mates`: small targets, rocks and pickups one ship each (`share`), big aliens (500+) together (`focus`), what's on a mate falling back is taken off it (`cover`).
