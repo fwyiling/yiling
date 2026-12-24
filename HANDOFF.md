@@ -5,7 +5,7 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.8.7 (the app: 1.7.7, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.8.8 (the app: 1.7.8, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
@@ -78,6 +78,14 @@ Starblast's Christmas release rebuilt the game: three.js r187 now ships inline i
 
 ### 2.6.5 (app 1.5.5): the 2026-12-23 release
 - Names scrambled again; 26 client names mapped with `tools/remap-names.js` (scene `CS0n4r` -> `CxMl8z`, world `h5bGDM` -> `NE6VqU`, player ship `Y5OEvW` -> `kGRXJ5`), `index.js` updated. Nothing else needed.
+
+### 2.8.8 (app 1.7.8): a dead boss's gems, behind the Hirsute for real, the owner's path
+Recording (2026-12-24 13:47, 2.8.7, waves 1-5, 23 minutes, 3 deaths in wave 5; one Hirsute killed from behind).
+- **Gems left for rocks:** a boss's gems fly 25-50 out from where it died (velocity x (1 - e^-t), as `duGems` has it) and last 10 s. The pilot went for them, but in the clean-up after a wave (`clean`) the rock stayed its target and it kept shooting distance to that rock: 22 down to 7 a second, 32 of 150 gems. Now a gem with 6 or more lying about it (`worth`, `pile`) drops the rock; the next gem is picked by `rank` (near, along the way it's flying, much lying there); a pile is also worth more distance in a fight and falling back; a mate only claims a gem it's much nearer to. `pile.js` (150 gems, 45 rocks, 11 s): 14.5 -> 57 gems.
+- **Hirsute, corrected:** 2.8.7's notes were wrong that any touch turns it. Two matches: touched from behind it never turned to the ship (0 of 36 looks), from the front it still faced it in 44%. It turns ~2.3 rad/s (can't be flown round) and looks at nobody about half the time. So it's gone for only while it looks elsewhere (`open`), at full shield after a wait (`hugWait`), dropped when it turns back while still over `hugDrop` off, and once there the target isn't changed. `sim.js` has all this now, so 2.8.7's figures for Hirsutes don't hold. Two alone, 150 s, 6 runs, 2.8.7 / 2.8.8: 2.83 / 0.33 deaths, 0.17 / 0.33 killed.
+- **Path (`PATH`, `onPath`):** Trident, Y-Defender, Pioneer, Howler, H-Mercury, Aries; the ship to work up to is the Aries for everyone once (saved picks from before `v: 2` are dropped). Should the server refuse tier 7, gems go into stats. Tier 4 comes later on it in the simulator (~735 s v ~550 s on the old path, 2 runs each): those ships are slower at rocks.
+- **Stats** in tier 3 at most 2, and fewer bought at low shield (10 went into the last Pulse-Fighter: 150 gems, 10 minutes to the next ship).
+- Waves 2-6 on the new path's ships: about level with 2.8.7 in deaths. Not flown live.
 
 ### 2.8.7 (app 1.7.7): gems first, behind the Hirsutes, no more false fear
 Recording (2026-12-24 09:54, 2.8.6, waves 1-5, 33 minutes): past the Fortress and wave 4; three deaths in wave 5, then ~500 s kiting two Hirsutes from the front without killing either (they regain 10 a second).

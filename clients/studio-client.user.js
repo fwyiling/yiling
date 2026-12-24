@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio
 // @namespace    syndicate
-// @version      2.8.7
+// @version      2.8.8
 // @description  Starblast for recording: the game exactly as it looks, with less work for the GPU. Optional (in the \ panel): FOV zoom and extended view, full map radar with names, leaderboard ship icons, ESP, ship colour highlights, no stars, fast respawn, team lock bypass, Aim Assist, join a custom game by its link, Leave Game in the menu.
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -811,7 +811,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
   FXV.lightfx = LS("effets") === "0";
-  window.__studio = { version: "2.8.7", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.8.8", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -8065,7 +8065,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         // are when it breaks off, back / esc the shield it returns at; keep = share of
         // each alien's distance; thr / bolt = how much aliens near and shots
         // count; nose = keeping the gun on it; cone = share of its size fired at
-        var TU = { ttd: 2.5, burst: 2.2, give: 0.11, back: 1.02, keep: 1.48, thr: 0.08, bolt: 3.21, nose: 0.133, cone: 0.556, mine: 27.7, rocks: 43.8, early: 0, full: 0.841, kite: 0.218, gem: 0.875, pull: 0.00928, thrA: 0.229, rng: 33.2, bw: 0.0558, esc: 0.758, sure: 20, ram: 1.94, ramKeep: 2.91, ramNose: 3.07, stall: 4.39, fight: 17.7, sweep: 0.0308, sweepD: 131, worth: 1.39, cells: 0.682, first: 1, big: 3, grab: 0.0536, grabD: 80, grabK: 0.311, grabL: 1.98, crowd: 1.83, res: 60, front: 0.49, rockV: 1.25, seek: 0.185, calm: 0.15, run: 5, hold: 0.6, press: 0.3, herd: 10, ahead: 25, flock: 0.2, scoop: 0.8, turnB: 0.3, share: 35, focus: 30, cover: 32, flow: 1, lead: 22, near: 22, nearV: 9, small: 6, bump: 0.12, bumpR: 2.6, far: 1.4, shy: 1, rush: 1, spare: 0.7, edge: 4, mem: 1, bail: 0.6, bigNose: 0.15, deep: 2, shower: 1, showerV: 6, statN: 6, statT: 3, statF: 0.75, statRes: 20, lane: 2, tc: 1, out: -8, band: 1, inner: 16, edgeB: 12, boltB: 2, early1: [6, 5, 3], hug: 1, brave: 1.6, commit: 38, hotRam: 1.5, hugW: 0.03, hugHp: 0.7, hugGo: 0.7, gemF: 45, shove: 0.3, shoveHp: 0.3, gemHp: 0.3, gemA: 20, gemB: 0.35, gemW: 1.2, risk: 0.35, team: 0.5, teamA: 0.004, pad: 8, padC: 0.12, fall: 0.6 };
+        var TU = { ttd: 2.5, burst: 2.2, give: 0.11, back: 1.02, keep: 1.48, thr: 0.08, bolt: 3.21, nose: 0.133, cone: 0.556, mine: 27.7, rocks: 43.8, early: 0, full: 0.841, kite: 0.218, gem: 0.875, pull: 0.00928, thrA: 0.229, rng: 33.2, bw: 0.0558, esc: 0.758, sure: 20, ram: 1.94, ramKeep: 2.91, ramNose: 3.07, stall: 4.39, fight: 17.7, sweep: 0.0308, sweepD: 131, worth: 1.39, cells: 0.682, first: 1, big: 3, grab: 0.0536, grabD: 80, grabK: 0.311, grabL: 1.98, crowd: 1.83, res: 60, front: 0.49, rockV: 1.25, seek: 0.185, calm: 0.15, run: 5, hold: 0.6, press: 0.3, herd: 10, ahead: 25, flock: 0.2, scoop: 0.8, turnB: 0.3, share: 35, focus: 30, cover: 32, flow: 1, lead: 22, near: 22, nearV: 9, small: 6, bump: 0.12, bumpR: 2.6, far: 1.4, shy: 1, rush: 1, spare: 0.7, edge: 4, mem: 1, bail: 0.6, bigNose: 0.15, deep: 2, shower: 1, showerV: 6, statN: 6, statT: 3, statF: 0.75, statRes: 20, lane: 2, tc: 1, out: -8, band: 1, inner: 16, edgeB: 12, boltB: 2, early1: [6, 5, 3], hug: 1, brave: 1.6, commit: 38, hotRam: 1.5, hugW: 0.03, hugHp: 0.7, hugGo: 0.7, gemF: 45, shove: 0.3, shoveHp: 0.3, gemHp: 0.3, gemA: 20, gemB: 0.35, gemW: 1.2, risk: 0.35, pile: 6, pileW: 0.6, pileMax: 30, open: 0.9, hugWait: 12, hugDrop: 34, early3: 2, riskN: 1, team: 0.5, teamA: 0.004, pad: 8, padC: 0.12, fall: 0.6 };
         // The secondaries, from the game's own table (WEAPON_TYPES): damage,
         // blast radius, speed, ticks until armed (mines: none in Invasion, by the wiki, though
         // the table says 2 and 4 s). Pods work by themselves.
@@ -8155,7 +8155,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               near++; dps += a.dps;
               // (what can hit now: in reach, and for one that shoots forward, faced)
               var fo = a.K.front ? Math.abs(sd(Math.atan2(-wr(a.y - me.y, half), -wr(a.x - me.x, half)), a.r || 0)) : 0;
-              hot += a.d > a.reach + 4 || a.big && a.K.front && TU.hug && a.d < TU.commit ? 0 : a.dps * (fo > 1.2 ? .15 : 1) * (a.K.ram ? TU.hotRam : 1);
+              hot += a.d > a.reach + 4 || a.big && a.K.front && TU.hug && a.d < TU.commit && (B.hug === a.id || !TU.open) ? 0 : a.dps * (fo > 1.2 ? .15 : 1) * (a.K.ram ? TU.hotRam : 1);
             }
           }
           // A big one is remembered while it's out of sight, through a death too:
@@ -8166,7 +8166,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             aliens.forEach(function(a) { if (a.big) { seenBig[a.id] = 1; B.bigs[a.id] = { id: a.id, x: a.x, y: a.y, rad: a.rad, reach: a.reach, dps: a.dps, sv: a.sv, big: true, at: I.now, wave: I.wave }; if (a.d < a.reach + me.rad - TU.inner) {
               // (one that only shoots forward: from behind it can't hit)
               var off0 = Math.abs(sd(Math.atan2(-wr(a.y - me.y, half), -wr(a.x - me.x, half)), a.r || 0));
-              a.back = TU.hug && a.K.front && off0 > 1.7 && a.d < a.rad + me.rad + 14; if (a.back || TU.hug && a.K.front && a.d < TU.commit && life > 30 && me.top > (a.sv || 0) * 1.1) glued = true; else inBig = true;
+              a.back = TU.hug && a.K.front && off0 > 1.7 && a.d < a.rad + me.rad + 14; if (a.back || TU.hug && a.K.front && a.d < TU.commit && (B.hug === a.id || !TU.open) && life > 30 && me.top > (a.sv || 0) * 1.1) glued = true; else inBig = true;
               if (TU.hug && a.K.front && me.top > (a.sv || 0) * 1.1) huggable = true; else plain = true; } } });
             for (var bk in B.bigs) {
               var G = B.bigs[bk]; if (seenBig[bk]) continue;
@@ -8234,12 +8234,12 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           function shared(id, big) { var n = 0; for (var z = 0; z < mates.length; z++) if (mates[z].target === id) n++; return n * (big ? -TU.focus : TU.share); }
           function covered(a) { for (var z = 0; z < mates.length; z++) if (mates[z].away && !B.away && hy(wr(a.x - mates[z].x, half), wr(a.y - mates[z].y, half)) < 40) return TU.cover; return 0; }
           // (a mate gets there first and has room for it)
-          function theirs(g, d, gem) { for (var z = 0; z < mates.length; z++) { var m = mates[z]; if ((gem ? m.full : !m.slots) || m.away) continue; if (hy(wr(g.x - m.x, half), wr(g.y - m.y, half)) < d - 2) return true; } return false; }
+          function theirs(g, d, gem) { for (var z = 0; z < mates.length; z++) { var m = mates[z]; if ((gem ? m.full : !m.slots) || m.away) continue; if (hy(wr(g.x - m.x, half), wr(g.y - m.y, half)) < (gem && TU.pile ? d * .6 : d) - 2) return true; } return false; }
           function pickCost(a) { return TU.herd * Math.min(3, a.co / Math.max(30, life) * 3) + TU.ahead * (1 - (a.rx * mvx + a.ry * mvy) / Math.max(1, a.d)); }
           var tgt = null, best = 1e9, power = Math.max(8, me.regen);
           for (i = 0; i < aliens.length; i++) {
             a = aliens[i];
-            var secs = a.hp / power, sc = a.d - a.K.pri + Math.min(60, secs * (me.tier >= 6 ? .5 : 1.5)) - (a.id === B.target ? 14 : 0) + pickCost(a) + shared(a.id, a.hp > 500) - covered(a);
+            var secs = a.hp / power, sc = a.d - a.K.pri + Math.min(60, secs * (me.tier >= 6 ? .5 : 1.5)) - (a.id === B.target ? 14 : 0) - (TU.open && a.id === B.hug && a.d < TU.commit ? 90 : 0) + pickCost(a) + shared(a.id, a.hp > 500) - covered(a);
             if (a.d > 110) continue;
             if (sc < best) { best = sc; tgt = a; }
           }
@@ -8330,12 +8330,16 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           B.had = (B.had || []).filter(function(g) { return I.now - g.at < 900; });
           I.gems.forEach(function(g) { if (hy(wr(g.x - me.x, half), wr(g.y - me.y, half)) < me.rad + .8 && !had(g)) B.had.push({ x: g.x, y: g.y, at: I.now }); });
           function had(g) { for (var z = 0; z < B.had.length; z++) if (hy(wr(g.x - B.had[z].x, half), wr(g.y - B.had[z].y, half)) < 1) return true; return false; }
+          // (what lies about a gem, itself included: a boss's burst is worth a detour)
+          function worth(g) { var w = 0; for (var z = 0; z < I.gems.length; z++) { var h = I.gems[z]; w += h.v * Math.exp(-hy(wr(h.x - g.x, half), wr(h.y - g.y, half)) / 12); } return w; }
+          // how good a gem is to go for next: near, along the way it's flying, much lying there
+          function rank(g, d) { var dx = wr(g.x - me.x - me.vx * 30, half), dy = wr(g.y - me.y - me.vy * 30, half); return (d + hy(dx, dy)) / 2 - (B.sweep && hy(wr(g.x - B.sweep.x, half), wr(g.y - B.sweep.y, half)) < 3 ? 8 : 0) - Math.min(TU.pileMax, worth(g) * TU.pileW); }
           // Loose gems come before the next rock, and before going anywhere: one
           // it can still reach in time, with no alien worth minding close by.
           if (!grab && !B.away && state !== "FIGHT" && me.gems < me.gemCap) {
             var sb = 1e9;
             I.gems.forEach(function(g) {
-              var d = hy(wr(g.x - me.x, half), wr(g.y - me.y, half)); if (had(g) || theirs(g, d, true) || bigs.length && beside(g) || (clean || shower) && d > TU.near + TU.nearV * g.v) return; var sc = d - g.v * .5 - (B.sweep && hy(wr(g.x - B.sweep.x, half), wr(g.y - B.sweep.y, half)) < 3 ? 8 : 0);
+              var d = hy(wr(g.x - me.x, half), wr(g.y - me.y, half)); if (had(g) || theirs(g, d, true) || bigs.length && beside(g) || (clean || shower) && d > TU.near + TU.nearV * (TU.pile ? worth(g) : g.v)) return; var sc = TU.pile ? rank(g, d) : d - g.v * .5 - (B.sweep && hy(wr(g.x - B.sweep.x, half), wr(g.y - B.sweep.y, half)) < 3 ? 8 : 0);
               if (d < TU.sweepD && d / (me.top * 60) + .4 < 10 - (g.age || 0) && sc < sb) { sb = sc; sweep = g; }
             });
           }
@@ -8344,17 +8348,26 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           var fs1 = false;
           if (!sweep && !grab && !glued && me.gems < me.gemCap && (state === "FIGHT" || B.away && hp > TU.gemHp) && life > 20) {
             var gb1 = 1e9, lim = B.away ? TU.gemA : TU.gemF;
-            I.gems.forEach(function(g) { var d = hy(wr(g.x - me.x, half), wr(g.y - me.y, half)); if (d > lim + g.v || had(g) || theirs(g, d, true) || beside(g)) return; var sc = d - g.v * TU.gemW - (B.sweep && hy(wr(g.x - B.sweep.x, half), wr(g.y - B.sweep.y, half)) < 3 ? 8 : 0); if (sc < gb1) { gb1 = sc; sweep = g; } });
+            I.gems.forEach(function(g) { var d = hy(wr(g.x - me.x, half), wr(g.y - me.y, half)); if (d > lim + (TU.pile ? Math.min(45, worth(g)) : g.v) || had(g) || theirs(g, d, true) || beside(g)) return; var sc = TU.pile ? rank(g, d) : d - g.v * TU.gemW - (B.sweep && hy(wr(g.x - B.sweep.x, half), wr(g.y - B.sweep.y, half)) < 3 ? 8 : 0); if (sc < gb1) { gb1 = sc; sweep = g; } });
             fs1 = !!sweep;
           }
           B.sweep = sweep ? { x: sweep.x, y: sweep.y } : null;
           if (grab) { goal = grab; if (state !== "FIGHT") { if (!B.away) { tgt = null; keep = 0; } state = "PICKUP"; } }
-          if (fs1) { goal = sweep; keep = 0; } else if (sweep) { if (!shower) state = "GEMS"; goal = sweep; if (!((clean || shower) && rock)) { tgt = null; keep = 0; } }
+          if (fs1) { goal = sweep; keep = 0; } else if (sweep) { if (!shower) state = "GEMS"; goal = sweep; if (!((clean || shower) && rock) || TU.pile && worth(sweep) >= TU.pile) { tgt = null; keep = 0; } }
           if (clean && TU.bump && tgt === rock && rock && rock.rad < TU.bumpR && hp > .6) keep = Math.max(8, keep * (.4 + .6 * me.gen / me.genMax));
           mining = !!rock && tgt === rock; B.goal = goal && goal !== grab && goal !== sweep ? { x: goal.x, y: goal.y } : null;
           // One that only shoots forward (Hirsute) is got behind, pushed and shot
           // there: touched from behind it doesn't turn round (the owner's way)
           var hug = TU.hug && tgt && tgt.big && tgt.K && tgt.K.front && !B.away && tgt.tk && (hp > TU.hugGo || glued) && me.top > (tgt.sv || 0) * 1.1 ? tgt : null;
+          // (it turns faster than it can be flown round, and touched from the front
+          // it goes on shooting: so it's gone for while it looks elsewhere, at a
+          // mate say, or after a wait with a full shield)
+          if (hug && TU.open && (B.hug !== hug.id || hug.d > TU.hugDrop)) {
+            var bear = Math.atan2(-wr(hug.y - me.y, half), -wr(hug.x - me.x, half)), ho = Math.min(Math.abs(sd(bear, hug.r || 0)), hug.tr == null ? 9 : Math.abs(sd(bear, hug.tr)));
+            if (hug.d > 90) B.hugAt = I.now; else if (B.hugAt == null) B.hugAt = I.now;
+            if (!(ho > TU.open || hug.d < hug.rad + me.rad + 6 || hp > .9 && I.now - B.hugAt > TU.hugWait * 1000)) hug = null;
+          }
+          if (hug) { B.hug = hug.id; B.hugAt = null; } else if (!(tgt && tgt.id === B.hug && !B.away)) B.hug = null;
           var sol = tgt ? lead(me, tgt, S, k) : null, R = reach(S);
           // ---- loose gems and pickups in sight ----
           var full = me.gems >= me.gemCap, gems = [];
@@ -8539,6 +8552,15 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           }
           return null;
         }
+        // The owner's path (2026-12-24): Trident, Y-Defender, Pioneer, Howler,
+        // H-Mercury, Aries. Off it, the first of its ships that can be got to
+        var PATH = [202, 304, 405, 506, 607, 704];
+        function onPath(types, from, to) {
+          var end = PATH.indexOf(to);
+          if (end >= 0) for (var i = 0; i <= end; i++) if (Math.floor(PATH[i] / 100) > Math.floor(from / 100)) { var n = nextShip(types, from, PATH[i]); if (n) return n; }
+          // (no way there from this one, a Mercury say: any next ship beats none)
+          return nextShip(types, from, to) || (from !== to && Math.floor(from / 100) < Math.floor(to / 100) ? nextShip(types, from, 604) || (types[from] && types[from].next || [])[0] || null : null);
+        }
         // Stats, in the order that wins this mode. A shot costs its damage in
         // energy, so over a wave the damage done is the energy regained: that
         // first, then staying alive, then shot speed, then the burst.
@@ -8560,30 +8582,30 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           var cost = 5 * o.tier, n = 0, i, s = nextStat(o.levels, o.tier);
           for (i = 0; i < 8; i++) n += o.levels[i] || 0;
           // (about to lose them to shots: a stat outlives a death, gems don't)
-          if (o.next && !o.doomed && o.risk && o.tier >= TU.statT && o.gems >= cost && o.gems < o.cap * .85) {
+          if (o.next && !o.doomed && o.risk && TU.riskN && o.tier >= TU.statT && n < TU.statN * (o.tier < 4 ? .5 : 1.5) && o.gems >= cost && o.gems < o.cap * .85) {
             for (var z = 1; z <= o.tier; z++) for (i = 0; i < 4; i++) { var w = [0, 6, 3, 5][i]; if ((o.levels[w] || 0) < z) return { stat: w }; }
           }
           if (o.next && !o.doomed) {
-            if (o.tier < TU.statT || o.wave < 2 || n >= TU.statN || o.gems < cost + TU.statRes * (o.tier > 4 ? 3 : 1) || o.gems > TU.statF * o.cap) return null;
+            if (o.tier < TU.statT || o.wave < 2 || n >= (o.tier < 4 ? TU.early3 : TU.statN) || o.gems < cost + TU.statRes * (o.tier > 4 ? 3 : 1) || o.gems > TU.statF * o.cap) return null;
             var L = TU.early1, most = Math.min(Math.ceil(TU.statN / 2), o.tier);
             for (var k = 1; k <= most; k++) for (i = 0; i < L.length; i++) if ((o.levels[L[i]] || 0) < k) return { stat: L[i] };
             return null;
           }
           return s != null && o.gems >= cost + (o.doomed ? 0 : TU.res) ? { stat: s } : null;
         }
-        return { spend: spend, create: create, tick: tick, phys: phys, lead: lead, kind: kind, lv: lv, nextShip: nextShip, nextStat: nextStat, AL: AL, WP: WP, TU: TU };
+        return { spend: spend, create: create, tick: tick, phys: phys, lead: lead, kind: kind, lv: lv, nextShip: nextShip, onPath: onPath, PATH: PATH, nextStat: nextStat, AL: AL, WP: WP, TU: TU };
       })();
       /*}INVCORE*/
       // ---- Invasion Pilot ----
-      // Plays Invasion for you, solo, up to the Condor (or the ship you pick):
+      // Plays Invasion for you, solo, up to the Aries (or the ship you pick):
       // mines and fights for gems, upgrades, buys stats, dodges, falls back to
       // recover, presses the game's own Continue button after a death. The
       // decisions are InvCore's (above); this part reads the game and presses
       // the keys. It never plays a run that could be ranked: with it on, the
       // game is joined without your ECP key (the public Invasion rankings are
       // an ECP perk), and in a run joined with one it stays off.
-      var IV_KEY = "STUDIO_inv", IV = { on: false, active: false, why: "off", out: null, B: null, I: null, readout: true, ctl: null, wave: 0, left: 0, far: [], farAt: 0, runs: null, upAt: 0, statAt: 0, wpAt: 0, btnAt: 0, n: 0, ship: 604, warned: false, lastT: 0, keyed: false, next: null, levels: null };
-      try { var ivs = JSON.parse(localStorage.getItem(IV_KEY) || "{}"); if (ivs.readout === false) IV.readout = false; if (ivs.warned) IV.warned = true; if (+ivs.ship > 100) IV.ship = +ivs.ship; } catch (e) {}
+      var IV_KEY = "STUDIO_inv", IV = { on: false, active: false, why: "off", out: null, B: null, I: null, readout: true, ctl: null, wave: 0, left: 0, far: [], farAt: 0, runs: null, upAt: 0, statAt: 0, wpAt: 0, btnAt: 0, n: 0, ship: 704, warned: false, lastT: 0, keyed: false, next: null, levels: null };
+      try { var ivs = JSON.parse(localStorage.getItem(IV_KEY) || "{}"); if (ivs.readout === false) IV.readout = false; if (ivs.warned) IV.warned = true; if (+ivs.ship > 100 && ivs.v === 2) IV.ship = +ivs.ship; } catch (e) {}
       IV.pressed = {};
       window.__synInv = IV;
       IV.core = InvCore;
@@ -8597,7 +8619,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       }
       function bgEvery(f, ms) { setInterval(f, ms); (window.__ycBg.jobs).push({ f: f, ms: ms, at: 0 }); }
       window.__ycBg.want = function() { return IV.on || !!(IV.squad && IV.squad.on); };
-      function ivSave() { try { localStorage.setItem(IV_KEY, JSON.stringify({ readout: IV.readout, warned: IV.warned, ship: IV.ship })); } catch (e) {} }
+      function ivSave() { try { localStorage.setItem(IV_KEY, JSON.stringify({ readout: IV.readout, warned: IV.warned, ship: IV.ship, v: 2 })); } catch (e) {} }
       function ivMode() { var g = getGS(), w = window.__synWelcome; return g && g.mode && g.mode.id === "invasion" || !!(w && w.data && w.data.mode && w.data.mode.id === "invasion" && inGame()); }
       // the join request, on its way out: see above. (Kept: whether this run
       // was joined with a key.)
@@ -8760,7 +8782,9 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         if (reg && ms.code !== IV.ship) {
           var types = {};
           reg.types.forEach(function(t) { if (t && t.code) { var nx = null; try { nx = typeof reg.next === "function" ? reg.next(t) : null; } catch (e) {} types[t.code] = { next: (nx || []).filter(Boolean).map(function(x) { return x.code; }) }; } });
-          next = InvCore.nextShip(types, ms.code, IV.ship);
+          next = InvCore.onPath(types, ms.code, IV.ship);
+          // (should the match stop at tier 6, the gems go into stats)
+          if (next && tier >= 6 && gems >= cap && g.mode.shipCanUpgrade && g.mode.shipCanUpgrade() === false) next = null;
         }
         IV.next = next;
         var P = upgradePanel(g, hudOf(g));
@@ -9027,7 +9051,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       };
       IV.toggle = function() { IV.set(!IV.on); };
       IV.setReadout = function(v) { IV.readout = !!v; ivSave(); };
-      IV.setShip = function(c) { IV.ship = +c || 604; ivSave(); };
+      IV.setShip = function(c) { IV.ship = +c || 704; ivSave(); };
       function ivConfirm() {
         duStyle();
         if (document.getElementById("syn-duel-warn")) return;

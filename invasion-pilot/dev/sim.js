@@ -27,6 +27,7 @@ function rng(s) { return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s
 // (o: { wave, ship, lvl }: only that wave, from that ship, until its aliens are dead)
 function run(seed, secs, verbose, o) {
   const R = rng(seed), B = C.create(), st = { deaths: 0, kills: 0, rocks: 0, dmg: 0, wave: 0, cpu: 0, n: 0, by: {}, ups: [], states: {}, shots: 0, hits: 0, done: false };
+  const GOAL = +process.env.GOAL || (C.onPath ? 704 : 604);
   let code = o && o.ship || +process.env.SHIP || 101, lvl = o && o.lvl ? o.lvl.slice() : [0, 0, 0, 0, 0, 0, 0, 0], sp, me, bolts = [], mine = [], aliens = [], rocks = [], gems = [], taken = [], id = 1, q = [], waveAt = 0, fall = null, queue = [], lives = 4;
   function spec() {
     const T = D.ships[code], s = T.specs, L = T.level, l = i => lvl[i];
@@ -44,9 +45,11 @@ function run(seed, secs, verbose, o) {
   const pick = l => l[R() * l.length | 0];
   // (rocks break in two until small; at most 6 gems a break, none before wave 1)
   const rock = (o) => { const r = { id: id++, x: (R() - .5) * 2 * HALF, y: (R() - .5) * 2 * HALF, vx: (R() - .5) * .12, vy: (R() - .5) * .12, rad: 2 + R() * 2.4, hp: 0, g: 0, ...o }; r.hp = r.rad * r.rad * V.rock; rocks.push(r); };
+  // (o.pile: a boss has just died 20 away and dropped so much)
+  let pile = o && o.pile;
   const alien = (c, l, x, y, kid, splits) => { const A = D.aliens[c], hp = at(A.shield, l); aliens.push({ id: id++, code: c, lv: l, x: wr(x), y: wr(y), vx: 0, vy: 0, r: R() * 6.28, hp, max: hp, rad: A.rad * at(A.scale, l), next: t + 60, orb: R() < .5 ? 1 : -1, dash: 0, kid, split: !kid || splits, send: t + 60 * 5, g: kid ? 0 : Math.max(5, hp / 4) }); };
   const drop = (x, y, c) => { boxes.push({ x: wr(x), y: wr(y), code: c, t }); };
-  const gem = (x, y, v, rk) => { for (; v > 0; v -= 6) gems.push({ rock: rk, x: wr(x + (R() - .5) * 8), y: wr(y + (R() - .5) * 8), v: Math.min(6, v), t }); };
+  const gem = (x, y, v, rk) => { if (v > 40) { for (; v > 0; v -= 6) { const a = R() * 6.28, d = 25 + R() * 25; gems.push({ x: wr(x + Math.cos(a) * d), y: wr(y + Math.sin(a) * d), v: Math.min(6, v), t }); } return; } for (; v > 0; v -= 6) gems.push({ rock: rk, x: wr(x + (R() - .5) * 8), y: wr(y + (R() - .5) * 8), v: Math.min(6, v), t }); };
   function begin(n) {
     st.wave = n; waveAt = t; const w = Q.W[n - 1]; queue = [];
     w.at.forEach(([a, over, l]) => l.forEach(([c, lv, k]) => { k = k > 2 && n > 1 && n !== 8 ? Math.round(k * V.num) : k; for (let i = 0; i < k; i++) queue.push({ t: t + 60 * (a + over * i / k), c, lv }); }));
@@ -71,7 +74,7 @@ function run(seed, secs, verbose, o) {
       const see = o => Math.abs(wr(o.x - me.x)) < 75 && Math.abs(wr(o.y - me.y)) < 60, seeA = o => Math.abs(wr(o.x - me.x)) < 100 && Math.abs(wr(o.y - me.y)) < 75, g = sp.guns[0], t0 = process.hrtime.bigint();
       const p = { ...me }; for (let i = 0; i < LAG; i++) { const z = q[i] || out; C.phys(p, z.aim, z.up, z.glide); }
       const fwd = o => ({ ...o, x: wr(o.x + o.vx * LAG), y: wr(o.y + o.vy * LAG) });
-      out = C.tick(B, { now: t / 60 * 1000 + 1, rcs: process.env.RCS !== '0', grow: code !== 604, half: HALF, me: { ...p, rad: sp.T.radius, shieldMax: sp.shield, genMax: sp.gen, regen: sp.greg, gemCap: sp.cap, tier: sp.L }, gun: { S: g.S, k: 1, cost: g.d * g.number },
+      out = C.tick(B, { now: t / 60 * 1000 + 1, rcs: process.env.RCS !== '0', grow: code !== GOAL, half: HALF, me: { ...p, rad: sp.T.radius, shieldMax: sp.shield, genMax: sp.gen, regen: sp.greg, gemCap: sp.cap, tier: sp.L }, gun: { S: g.S, k: 1, cost: g.d * g.number },
         aliens: aliens.filter(seeA).map(a => ({ ...fwd(a), tr: a.to == null ? a.r : a.to, dash: a.dash > 0, dv: .004 * at(D.aliens[a.code].laser_speed, a.lv), sv: .004 * at(D.aliens[a.code].speed, a.lv), inr: Math.exp(Math.log(.5) * at(D.aliens[a.code].accel, a.lv) / 3000) })), rocks: rocks.filter(see).map(fwd), gems: gems.concat(taken = taken.filter(g => t - g.gone < GLAG)).filter(see).map(x => ({ x: x.x, y: x.y, v: x.v, age: (t - x.t) / 60 })), picks: boxes.filter(see).map(x => ({ x: x.x, y: x.y, code: x.code, age: (t - x.t) / 60 })), weapons: bar.map(w => ({ code: w.code, ammo: w.ammo, ready: t >= w.next && !(w.code >= 40 && w.code < 50) })),
         wave: st.wave, left: aliens.length, rocksLeft: rocks.length, bolts: bolts.map(b => ({ x: b.x0, y: b.y0, a: b.a, S: b.S, vx: b.vx, vy: b.vy, age: b.age + LAG / 60, dmg: b.d, r: b.r })), far: aliens.map(a => ({ x: a.x, y: a.y })).concat(rocks.map(r => ({ x: r.x, y: r.y, rock: true }))) });
       st.cpu += Number(process.hrtime.bigint() - t0) / 1e6; st.n++; st.states[out.state] = (st.states[out.state] || 0) + 1; { const w = st.ws = st.ws || {}, q2 = w[st.wave] = w[st.wave] || { s: 0, d: 0, st: {} }; q2.s += .05; q2.st[out.state] = (q2.st[out.state] || 0) + .05; }
@@ -83,7 +86,7 @@ function run(seed, secs, verbose, o) {
       }
       if (out.doomed && me.safe <= 0 && !(st.dAt > t - 90)) { st.dAt = t; st.doom = (st.doom || 0) + 1; }
       // upgrades: the ship at full gems, stats once it's the last one
-      const nx = code !== 604 ? C.nextShip(D.ships, code, 604) : null, by = C.spend ? C.spend(B, { next: nx, gems: me.gems, cap: sp.cap, tier: sp.L, levels: lvl, wave: st.wave, risk: out.risk, doomed: out.doomed })
+      const nx = code !== GOAL ? (C.onPath && !process.env.OLDPATH ? C.onPath : C.nextShip)(D.ships, code, GOAL) : null, by = C.spend ? C.spend(B, { next: nx, gems: me.gems, cap: sp.cap, tier: sp.L, levels: lvl, wave: st.wave, risk: out.risk, doomed: out.doomed })
         : nx ? (me.gems >= sp.cap ? { ship: 1 } : null) : me.gems > 5 * sp.L + C.TU.res && C.nextStat(lvl, sp.L) != null ? { stat: C.nextStat(lvl, sp.L) } : null;
       if (by && t >= (st.buyAt || 0)) {
         st.buyAt = t + 72; const h = me.shield / sp.shield;
@@ -122,14 +125,21 @@ function run(seed, secs, verbose, o) {
     const brk = []; rocks = rocks.filter(r => { if (r.hp > 0 && !(st.wave && !aliens.length && !queue.length && r.hp < r.rad * r.rad * V.rock * .5)) return true; st.rocks++; const v = Math.min(6, r.g), left = r.g - v; if (st.wave) { gem(r.x, r.y, v, 1); st.rg = (st.rg || 0) + v; } const B2 = st.wave ? Q.W[st.wave - 1].box : [10, 11]; if (B2.length && R() < V.box) drop(r.x, r.y, pick(B2)); if (r.rad >= 2) brk.push([r, left]); return false; });
     brk.forEach(([r, left]) => { const a = R() * 6.28; [0, 1].forEach(k => rock({ x: wr(r.x + Math.cos(a + k * PI) * r.rad * .6), y: wr(r.y + Math.sin(a + k * PI) * r.rad * .6), vx: r.vx + Math.cos(a + k * PI) * .12, vy: r.vy + Math.sin(a + k * PI) * .12, rad: r.rad * (.66 + R() * .18), g: left / 2 })); });
     gems = gems.filter(g => { if (hy(wr(g.x - me.x), wr(g.y - me.y)) < sp.T.radius + 2 && me.gems < sp.cap) { me.gems = Math.min(sp.cap, me.gems + g.v); got += g.v; if (g.rock) st.rgot = (st.rgot || 0) + g.v; if (GLAG) taken.push({ ...g, gone: t }); return false; } if (g.rock && t - g.t >= 600 && me.gems >= sp.cap) st.rg -= g.v; return t - g.t < 600; });
+    if (pile && t > 60 && me) { gem(me.x + 20, me.y, pile); pile = 0; st.pile0 = st.gems || 0; }
     for (const a of aliens) {
       const A = D.aliens[a.code], dx = wr(me.x - a.x), dy = wr(me.y - a.y), d = hy(dx, dy), S = at(A.laser_speed, a.lv), dps = at(A.damage, a.lv), front = Q.FRONT[a.code];
       a.hp = Math.min(a.max, a.hp + at(A.regen, a.lv) / 60);
       const ram = a.code === 16; if (ram && d < 50 && !a.dash && t >= a.next) { a.next = t + 60 / at(A.rate, a.lv) * (.8 + R() * .6); a.dash = V.dash; st.dashes = (st.dashes || 0) + 1; a.r = Math.atan2(dy, dx); } if (a.dash > 0) a.dash--; else a.dash = 0; const go = ram && a.dash > 0;
       if (!(a.wt > t)) { a.wt = t + 120 + R() * 240; a.wa = Math.atan2(dy, dx) + (R() - .5) * 4; } let to = go ? a.r : d > V.see && !ram ? a.wa : Math.atan2(dy, dx) + (d < 14 ? 2.6 * a.orb : 0); if (!ram && V.orbit) to += d < V.hold ? a.orb * 2 : d < V.hold * 1.6 ? a.orb * 1.2 : 0;
-      // (recorded, 2026-12-24: a Hirsute locked on at 14 away turned to face right away
-      // from a ship that touched it; so held from behind it doesn't turn round)
-      if (front && at(A.shield, a.lv) >= 1000 && d < a.rad + sp.T.radius + 2) { to = Math.atan2(dy, dx) + PI + .3 * a.orb; st.glued = (st.glued || 0) + 1 / 60; }
+      // (recorded: it wants to face a ship within 70 for ~3 s at a time, then
+      // looks elsewhere for ~2 s: 790 of 1863 looks at this ship, 949 at nobody)
+      if (front && at(A.shield, a.lv) >= 1000) {
+        if (t >= (a.lkT || 0)) { a.lk = !a.lk; a.lkT = t - Math.log(1 - R()) * (a.lk ? 170 : 120); a.lkA = Math.atan2(dy, dx) + (R() < .5 ? 1 : -1) * (1 + R() * 2); }
+        if (!a.lk) to = a.lkA;
+      }
+      // (recorded, 2026-12-24, two matches: touched from behind a Hirsute never
+      // turned to the ship, 0 of 36 looks; from the front it goes on as before)
+      if (front && at(A.shield, a.lv) >= 1000 && d < a.rad + sp.T.radius + 4 && Math.cos(Math.atan2(dy, dx) - a.r) < 0) { to = Math.atan2(dy, dx) + PI + .3 * a.orb; st.glued = (st.glued || 0) + 1 / 60; }
       a.to = to; a.r += Math.atan2(Math.sin(to - a.r), Math.cos(to - a.r)) * .035;
       const v = .004 * (go ? at(A.laser_speed, a.lv) : at(A.speed, a.lv)), f = Math.exp(Math.log(.5) * at(A.accel, a.lv) / 3000);
       a.vx = Math.cos(a.r) * v + (a.vx - Math.cos(a.r) * v) * f; a.vy = Math.sin(a.r) * v + (a.vy - Math.sin(a.r) * v) * f; a.x = wr(a.x + a.vx); a.y = wr(a.y + a.vy);
