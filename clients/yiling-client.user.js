@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Yiling Client
 // @namespace    yiling
-// @version      2.8.9
+// @version      2.8.10
 // @description  Starblast.io client: smoother frames, FOV zoom and wide view, full map radar with names, big radar, ESP, Aim Assist, Dodge Assist, Duel Pilot, combat hotkeys, auto upgrade, allies & enemies marks, low-poly gems and asteroids. \ opens the settings (with a guide).
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -1611,7 +1611,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1";
   }
   FXV.lightfx = LS("effets") === "0";
-  window.__studio = { version: "2.8.9", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.8.10", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
   var OL = new WeakMap(), OLS = [];
   CORE.whenClass(function(p) {
     return typeof p.getInstance === "function" && /new THREE\.Mesh\(this\.[\w$]+,/.test(String(p.getInstance));
@@ -2301,9 +2301,14 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       return now - p.t < 2e4;
     }), last = L[L.length - 1], me = window.__synMyShipId;
     if (!last) return "RADAR CHECK: the server has sent no player list in the last 20 s.";
-    var near = 0, far = 0, moved = 0, zero = 0, alive = 0;
+    var near = 0, far = 0, moved = 0, zero = 0, alive = 0, off = 0, offAt = 0;
     last.s.forEach(function(q) {
-      if (q[0] === me || !q[3]) return;
+      if (q[0] === me) return;
+      if (!q[3]) {
+        off++;
+        if (q[1] || q[2]) offAt++;
+        return;
+      }
       alive++;
       var st = _synStat[q[0]];
       if (st && now - st.ts < 1500) {
@@ -2321,7 +2326,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         });
       })) moved++;
     });
-    return "RADAR CHECK (message " + last.op + ", " + L.length + " lists in 20 s): " + alive + " other players alive; " + near + " near you; " + far + " far away with a place, " + moved + " of them moving; " + zero + " far away with their place blanked (0,0).";
+    return "RADAR CHECK (message " + last.op + ", " + L.length + " lists in 20 s): " + alive + " other players alive; " + near + " near you; " + far + " far away with a place, " + moved + " of them moving; " + zero + " far away with their place blanked (0,0); " + off + " marked off, dead or hidden by the server (" + offAt + " of those with a place). Listed in all: " + last.s.length + ". Survival started: " + (last.op === 201 ? "yes" : "no") + ".";
   };
   function radarContacts(b) {
     if (b.length < 10) return;

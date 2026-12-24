@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Syndicate Studio
 // @namespace    syndicate
-// @version      2.8.9
+// @version      2.8.10
 // @description  Starblast for recording: the game exactly as it looks, with less work for the GPU. Optional (in the \ panel): FOV zoom and extended view, full map radar with names, leaderboard ship icons, ESP, ship colour highlights, no stars, fast respawn, team lock bypass, Aim Assist, join a custom game by its link, Leave Game in the menu.
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -811,7 +811,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   var FXV = CORE.on;
   for (var fk in FX) { var fv = LS("STUDIO_fx_" + fk); FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1"; }
   FXV.lightfx = LS("effets") === "0";
-  window.__studio = { version: "2.8.9", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.8.10", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
 
   // Ship outlines: a copy of each ship part a little larger, back faces only,
   // in the part's own glow colour (the ship's hue), behind it; asteroids and
@@ -1323,9 +1323,11 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
   window.__radarCheck = function() {
     var now = Date.now(), L = radarLog.filter(function(p) { return now - p.t < 20000; }), last = L[L.length - 1], me = window.__synMyShipId;
     if (!last) return "RADAR CHECK: the server has sent no player list in the last 20 s.";
-    var near = 0, far = 0, moved = 0, zero = 0, alive = 0;
+    var near = 0, far = 0, moved = 0, zero = 0, alive = 0, off = 0, offAt = 0;
     last.s.forEach(function(q) {
-      if (q[0] === me || !q[3]) return;
+      if (q[0] === me) return;
+      // (marked off: dead, or hidden by the server; the game draws no dot for them)
+      if (!q[3]) { off++; if (q[1] || q[2]) offAt++; return; }
       alive++;
       var st = _synStat[q[0]];
       if (st && now - st.ts < 1500) { near++; return; }
@@ -1333,7 +1335,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
       far++;
       if (L.some(function(p) { return p.s.some(function(o) { return o[0] === q[0] && (o[1] !== q[1] || o[2] !== q[2]); }); })) moved++;
     });
-    return "RADAR CHECK (message " + last.op + ", " + L.length + " lists in 20 s): " + alive + " other players alive; " + near + " near you; " + far + " far away with a place, " + moved + " of them moving; " + zero + " far away with their place blanked (0,0).";
+    return "RADAR CHECK (message " + last.op + ", " + L.length + " lists in 20 s): " + alive + " other players alive; " + near + " near you; " + far + " far away with a place, " + moved + " of them moving; " + zero + " far away with their place blanked (0,0); " + off + " marked off, dead or hidden by the server (" + offAt + " of those with a place). Listed in all: " + last.s.length + ". Survival started: " + (last.op === 201 ? "yes" : "no") + ".";
   };
   function radarContacts(b) {
     // radar contacts (200; 201 once survival starts)

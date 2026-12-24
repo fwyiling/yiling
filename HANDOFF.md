@@ -1,3 +1,14 @@
+# 2.8.10: the radar check counts players marked off
+
+A Survival report (message 200, before Survival starts) listed 5 far players with
+places, 4 moving, while the user sees none on the radar and says every client has it.
+Not reproduced: with far-only players the dots draw on the saved and the updated game,
+for 200 and 201. `__radarCheck()` skipped players whose alive bit is off (the game draws
+no dot for them); it now counts them, how many have a place, the list's length, and
+whether Survival has started (201). Cause still open.
+Testing: the mock page lacks the FontAwesome font, and the ship dots are FontAwesome
+glyphs, so without loading that font no ship dot shows, client or not.
+
 # Syndicate Studio: handoff
 
 Studio is a Starblast (starblast.io) client. It shows the game with less work
