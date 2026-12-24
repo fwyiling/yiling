@@ -1,0 +1,6 @@
+// One wave, or a boss alone, with what it cost and what it got:
+//   W=12 N=6 SECS=150 SEED=5000 SHIP=402 LV=00020220 G=20 T=label node alone.js   (CORE, P as in sim.js)
+// W 1-10 the waves, 11 Fortress, 12 two Hirsutes, 13 red Saucer, 14 Boss, 15 two big Piranhas
+const R=__dirname+'/',W=require(R+'waves.js').W;W.push({gems:300,rocks:20,at:[[5,1,[[12,0,1]]]],box:[]},{gems:600,rocks:20,at:[[5,1,[[15,0,2]]]],box:[]},{gems:600,rocks:20,at:[[5,1,[[19,1,1]]]],box:[]},{gems:900,rocks:20,at:[[5,1,[[20,1,1]]]],box:[]},{gems:600,rocks:20,at:[[5,1,[[16,3,2]]]],box:[]});const m=require(R+'sim.js'),e=process.env,n=+e.N,w=+e.W;const by={};let hl=0,d=0,k=0,g=0,l=0,rec=0,tot=0,gl=0,dn=0,t=0,x;
+for(let i=0;i<n;i++){x=m.run(+e.SEED+i*977,+e.SECS,false,{wave:w,ship:+(e.SHIP||402),gems:+(e.G||20),lvl:(e.LV||'00020220').split('').map(Number)});d+=x.deaths;hl+=x.bigK?0:(x.bigL==null?1:x.bigL);for(const q in x.by)by[q]=(by[q]||0)+x.by[q];k+=x.bigK||0;g+=x.gems;l+=x.glost||0;gl+=x.glued||0;t+=x.secs;dn+=x.ups.length;for(const q in x.states){tot+=x.states[q];if(q=='RECOVER')rec+=x.states[q]}}
+console.log((e.T||'').padEnd(34),'w'+w,'deaths',(d/n).toFixed(2),'bosses',(k/n).toFixed(2),'gems got',g/n|0,'lost',l/n|0,'ships',(dn/n).toFixed(2),'recover',(100*rec/tot|0)+'%','behind',(gl/n|0)+'s','boss hp left',(100*hl/n|0)+'%',JSON.stringify(by))

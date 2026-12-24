@@ -5,7 +5,7 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.8.6 (the app: 1.7.6, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.8.7 (the app: 1.7.7, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
@@ -78,6 +78,16 @@ Starblast's Christmas release rebuilt the game: three.js r187 now ships inline i
 
 ### 2.6.5 (app 1.5.5): the 2026-12-23 release
 - Names scrambled again; 26 client names mapped with `tools/remap-names.js` (scene `CS0n4r` -> `CxMl8z`, world `h5bGDM` -> `NE6VqU`, player ship `Y5OEvW` -> `kGRXJ5`), `index.js` updated. Nothing else needed.
+
+### 2.8.7 (app 1.7.7): gems first, behind the Hirsutes, no more false fear
+Recording (2026-12-24 09:54, 2.8.6, waves 1-5, 33 minutes): past the Fortress and wave 4; three deaths in wave 5, then ~500 s kiting two Hirsutes from the front without killing either (they regain 10 a second).
+- **Measured:** wave 5 dropped 2050 gems: 424 to this ship, 753 to others (the wings), 873 gone, ~700 of those after it had passed within 45 of them in RECOVER or SIDESTEP; 529 more were shot off at no shield. Stats outlive a death, gems don't (`sim.js` now does the same). A Hirsute locks on inside about 60, rarely past 75; touched (14 to 10 away) it turned its target heading from 1 to 173 degrees off at once.
+- **Behind (`hug`, the owner's way):** a big alien that only shoots forward is charged at good shield, got behind, pushed and shot (`commit`, `hugW`, `hugGo`; `glued` = safe there). Only with a ship faster than it.
+- **False fear (`brave`, `hot`):** falling back counted 2.2 s of every shot of every alien within 70, facing or not: with two Hirsutes it was "in danger" at full shield. Now what can hit, for 1.6 s.
+- **Gems first:** fetched in a fight (`gemF`) and, when close, falling back (`gemA`, `gemHp`); slow rocks on the way are rammed (`shove`), falling ones not. About to lose them (`risk`): spent on stats.
+- **Aliens before rocks:** no DODGE state or shots at spare rocks while aliens live. **Together:** the way to aliens and the flying lean to the nearest mate (`team`, `teamA`), all on one big alien (`focus`). Only run in the mock: the simulator flies one ship.
+- **Simulator, unseen seeds, 2.8.6 / 2.8.7** (10 runs of 80 s; waves 6-10 8 of 60 s): two Hirsutes alone, 200 s: 0 / 1.25 killed, 0.17 / 0.67 deaths. Gems lost in wave 5: 129 / 34. Gems got in wave 2: 64 / 117, wave 3: 42 / 61. Deaths: wave 3 0.1 / 0.5 (worse), 4 0.9 / 0.7, 5 1.1 / 1.3, 6 1.1 / 0.75, 9 1.75 / 1.1; 7 level. Still lost or unbeaten alone: big Piranhas, the red Saucer, the Boss. Not flown live.
+- `alone.js`: any wave or boss alone.
 
 ### 2.8.6 (app 1.7.6): the Fortress, wave 4's shower, stats before the last ship
 Recording (2026-12-23 22:14, waves 1-4): both deaths to wave 3's Fortress in a Mercury with no stat bought and 113 gems aboard. It flew in at full speed after gems, traded shots 24-34 away until its shield was gone, and after the respawn flew straight back.

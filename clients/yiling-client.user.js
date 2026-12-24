@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Yiling Client
 // @namespace    yiling
-// @version      2.8.6
+// @version      2.8.7
 // @description  Starblast.io client: smoother frames, FOV zoom and wide view, full map radar with names, big radar, ESP, Aim Assist, Dodge Assist, Duel Pilot, combat hotkeys, auto upgrade, allies & enemies marks, low-poly gems and asteroids. \ opens the settings (with a guide).
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -1611,7 +1611,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1";
   }
   FXV.lightfx = LS("effets") === "0";
-  window.__studio = { version: "2.8.6", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.8.7", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
   var OL = new WeakMap(), OLS = [];
   CORE.whenClass(function(p) {
     return typeof p.getInstance === "function" && /new THREE\.Mesh\(this\.[\w$]+,/.test(String(p.getInstance));
@@ -10749,7 +10749,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           }
           return last || { a: Math.atan2(y0, x0), t: 0, d: hy(x0, y0), hit: false };
         }
-        var TU = { ttd: 2.5, burst: 2.2, give: 0.11, back: 1.02, keep: 1.48, thr: 0.08, bolt: 3.21, nose: 0.133, cone: 0.556, mine: 27.7, rocks: 43.8, early: 0, full: 0.841, kite: 0.218, gem: 0.875, pull: 928e-5, thrA: 0.229, rng: 33.2, bw: 0.0558, esc: 0.758, sure: 20, ram: 1.94, ramKeep: 2.91, ramNose: 3.07, stall: 4.39, fight: 17.7, sweep: 0.0308, sweepD: 131, worth: 1.39, cells: 0.682, first: 1, big: 3, grab: 0.0536, grabD: 80, grabK: 0.311, grabL: 1.98, crowd: 1.83, res: 60, front: 0.49, rockV: 1.25, seek: 0.185, calm: 0.15, run: 5, hold: 0.6, press: 0.3, herd: 10, ahead: 25, flock: 0.2, scoop: 0.8, turnB: 0.3, share: 35, focus: 12, cover: 32, flow: 1, lead: 22, near: 22, nearV: 9, small: 6, bump: 0.12, bumpR: 2.6, far: 1.4, shy: 1, rush: 1, spare: 0.7, edge: 4, mem: 1, bail: 0.6, bigNose: 0.15, deep: 2, shower: 1, showerV: 6, statN: 6, statT: 3, statF: 0.75, statRes: 20, lane: 2, tc: 1, out: -8, band: 1, inner: 16, edgeB: 12, boltB: 2, early1: [6, 5, 3], pad: 8, padC: 0.12, fall: 0.6 };
+        var TU = { ttd: 2.5, burst: 2.2, give: 0.11, back: 1.02, keep: 1.48, thr: 0.08, bolt: 3.21, nose: 0.133, cone: 0.556, mine: 27.7, rocks: 43.8, early: 0, full: 0.841, kite: 0.218, gem: 0.875, pull: 928e-5, thrA: 0.229, rng: 33.2, bw: 0.0558, esc: 0.758, sure: 20, ram: 1.94, ramKeep: 2.91, ramNose: 3.07, stall: 4.39, fight: 17.7, sweep: 0.0308, sweepD: 131, worth: 1.39, cells: 0.682, first: 1, big: 3, grab: 0.0536, grabD: 80, grabK: 0.311, grabL: 1.98, crowd: 1.83, res: 60, front: 0.49, rockV: 1.25, seek: 0.185, calm: 0.15, run: 5, hold: 0.6, press: 0.3, herd: 10, ahead: 25, flock: 0.2, scoop: 0.8, turnB: 0.3, share: 35, focus: 30, cover: 32, flow: 1, lead: 22, near: 22, nearV: 9, small: 6, bump: 0.12, bumpR: 2.6, far: 1.4, shy: 1, rush: 1, spare: 0.7, edge: 4, mem: 1, bail: 0.6, bigNose: 0.15, deep: 2, shower: 1, showerV: 6, statN: 6, statT: 3, statF: 0.75, statRes: 20, lane: 2, tc: 1, out: -8, band: 1, inner: 16, edgeB: 12, boltB: 2, early1: [6, 5, 3], hug: 1, brave: 1.6, commit: 38, hotRam: 1.5, hugW: 0.03, hugHp: 0.7, hugGo: 0.7, gemF: 45, shove: 0.3, shoveHp: 0.3, gemHp: 0.3, gemA: 20, gemB: 0.35, gemW: 1.2, risk: 0.35, team: 0.5, teamA: 4e-3, pad: 8, padC: 0.12, fall: 0.6 };
         var WP = {
           10: { n: "Rockets", dmg: 50, area: 20, v: 250, arm: 0, seek: 1 },
           11: { n: "Missiles", dmg: 150, area: 30, v: 160, arm: 60, seek: 1 },
@@ -10847,7 +10847,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           me.half = half;
           B.n++;
           var hp = me.shield / Math.max(1, me.shieldMax), pool = me.shield + me.gems;
-          var aliens = I.aliens, near = 0, dps = 0, nearest = 1e9;
+          var aliens = I.aliens, near = 0, dps = 0, hot = 0, nearest = 1e9;
           for (i = 0; i < aliens.length; i++) {
             var a = aliens[i];
             weigh(a);
@@ -10856,16 +10856,25 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             if (a.d < 70) {
               near++;
               dps += a.dps;
+              var fo = a.K.front ? Math.abs(sd(Math.atan2(-wr(a.y - me.y, half), -wr(a.x - me.x, half)), a.r || 0)) : 0;
+              hot += a.d > a.reach + 4 || a.big && a.K.front && TU.hug && a.d < TU.commit ? 0 : a.dps * (fo > 1.2 ? 0.15 : 1) * (a.K.ram ? TU.hotRam : 1);
             }
           }
-          var seenBig = {}, ghosts = [], inBig = false;
+          var seenBig = {}, ghosts = [], inBig = false, glued = false, huggable = false, plain = false;
           if (TU.mem) {
             B.bigs = B.bigs || {};
             aliens.forEach(function(a2) {
               if (a2.big) {
                 seenBig[a2.id] = 1;
                 B.bigs[a2.id] = { id: a2.id, x: a2.x, y: a2.y, rad: a2.rad, reach: a2.reach, dps: a2.dps, sv: a2.sv, big: true, at: I.now, wave: I.wave };
-                if (a2.d < a2.reach + me.rad - TU.inner) inBig = true;
+                if (a2.d < a2.reach + me.rad - TU.inner) {
+                  var off0 = Math.abs(sd(Math.atan2(-wr(a2.y - me.y, half), -wr(a2.x - me.x, half)), a2.r || 0));
+                  a2.back = TU.hug && a2.K.front && off0 > 1.7 && a2.d < a2.rad + me.rad + 14;
+                  if (a2.back || TU.hug && a2.K.front && a2.d < TU.commit && life > 30 && me.top > (a2.sv || 0) * 1.1) glued = true;
+                  else inBig = true;
+                  if (TU.hug && a2.K.front && me.top > (a2.sv || 0) * 1.1) huggable = true;
+                  else plain = true;
+                }
               }
             });
             for (var bk in B.bigs) {
@@ -10911,8 +10920,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           B.sh = me.shield;
           B.life = life;
           if (!bare || me.gems > B.peak) B.peak = me.gems;
-          var net = B.loss - B.gain, ttd = net > 0.5 ? life / net : 99, burst = Math.min(dps, 150) * TU.burst + 12, gone = B.peak - me.gems;
-          if (near && (inBig && hp < TU.bail || ttd < TU.ttd || life < burst || bare && I.grow && !(I.now < B.brave) && net > 0 && gone > TU.give * me.gemCap)) {
+          var net = B.loss - B.gain, ttd = net > 0.5 ? life / net : 99, burst = Math.min(TU.brave ? hot : dps, 150) * (TU.brave || TU.burst) + 12, gone = B.peak - me.gems;
+          if (!(glued && !inBig && life > 25) && near && (inBig && hp < (huggable && !plain ? TU.risk : TU.bail) || ttd < TU.ttd || life < burst || bare && I.grow && !(I.now < B.brave) && net > 0 && gone > TU.give * me.gemCap)) {
             if (!B.away) {
               B.peak = me.gems;
               B.away = true;
@@ -10930,7 +10939,8 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
             }
           }
           var want = TU.esc * Math.min(1, dps / Math.max(1, TU.calm * life));
-          if (B.away && !(inBig && hp < 0.9) && (hp > TU.back || life > burst * 1.6 && ttd > TU.ttd * 2 && hp > want || hp > want && nearest > 75)) B.away = false;
+          if (B.away && glued && !inBig && life > 60) B.away = false;
+          if (B.away && !(inBig && hp < (huggable && !plain ? TU.hugHp : 0.9)) && (hp > TU.back || life > burst * 1.6 && ttd > TU.ttd * 2 && hp > want || hp > want && nearest > 75)) B.away = false;
           for (i = 0; i < aliens.length; i++) {
             a = aliens[i];
             if (a.d > 95) continue;
@@ -10991,7 +11001,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           var clean = !!TU.rush && I.wave > 0 && I.left === 0 && !aliens.length;
           function beside(g) {
             if (!TU.shy) return false;
-            for (var z = 0; z < bigs.length; z++) if (hy(wr(g.x - bigs[z].x, half), wr(g.y - bigs[z].y, half)) < bigs[z].reach * 0.8 * TU.shy && !(g.v > 12 && life > bigs[z].dps * 5)) return true;
+            for (var z = 0; z < bigs.length; z++) if (hy(wr(g.x - bigs[z].x, half), wr(g.y - bigs[z].y, half)) < bigs[z].reach * (life > 60 ? TU.gemB : 0.8) * TU.shy && !(g.v > 12 && life > bigs[z].dps * 5)) return true;
             return false;
           }
           for (i = 0; i < I.rocks.length; i++) {
@@ -11028,6 +11038,13 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               if (f.rock) {
                 for (j = 0; j < mates.length; j++) if (hy(wr(f.x - mates[j].x, half), wr(f.y - mates[j].y, half)) < 45 || mates[j].goal && hy(wr(f.x - mates[j].goal.x, half), wr(f.y - mates[j].goal.y, half)) < 25) fs += 70;
               }
+              if (!f.rock && mates.length) {
+                var mm = 1e9;
+                mates.forEach(function(m) {
+                  mm = Math.min(mm, hy(wr(f.x - m.x, half), wr(f.y - m.y, half)));
+                });
+                fs += TU.team * mm;
+              }
               if (fs < fb) {
                 fb = fs;
                 goal = f;
@@ -11056,7 +11073,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           });
           if (fast) B.fastAt = I.now;
           var shower = !!TU.shower && B.fastAt != null && I.now - B.fastAt < 3e3;
-          if (shower && !B.away && state !== "FIGHT") {
+          if (shower && !B.away && state !== "FIGHT" && !(I.left > 0)) {
             state = "DODGE";
             goal = null;
             tgt = null;
@@ -11123,6 +11140,20 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               }
             });
           }
+          var fs1 = false;
+          if (!sweep && !grab && !glued && me.gems < me.gemCap && (state === "FIGHT" || B.away && hp > TU.gemHp) && life > 20) {
+            var gb1 = 1e9, lim = B.away ? TU.gemA : TU.gemF;
+            I.gems.forEach(function(g) {
+              var d = hy(wr(g.x - me.x, half), wr(g.y - me.y, half));
+              if (d > lim + g.v || had(g) || theirs(g, d, true) || beside(g)) return;
+              var sc2 = d - g.v * TU.gemW - (B.sweep && hy(wr(g.x - B.sweep.x, half), wr(g.y - B.sweep.y, half)) < 3 ? 8 : 0);
+              if (sc2 < gb1) {
+                gb1 = sc2;
+                sweep = g;
+              }
+            });
+            fs1 = !!sweep;
+          }
           B.sweep = sweep ? { x: sweep.x, y: sweep.y } : null;
           if (grab) {
             goal = grab;
@@ -11134,7 +11165,10 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               state = "PICKUP";
             }
           }
-          if (sweep) {
+          if (fs1) {
+            goal = sweep;
+            keep = 0;
+          } else if (sweep) {
             if (!shower) state = "GEMS";
             goal = sweep;
             if (!((clean || shower) && rock)) {
@@ -11145,6 +11179,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           if (clean && TU.bump && tgt === rock && rock && rock.rad < TU.bumpR && hp > 0.6) keep = Math.max(8, keep * (0.4 + 0.6 * me.gen / me.genMax));
           mining = !!rock && tgt === rock;
           B.goal = goal && goal !== grab && goal !== sweep ? { x: goal.x, y: goal.y } : null;
+          var hug = TU.hug && tgt && tgt.big && tgt.K && tgt.K.front && !B.away && tgt.tk && (hp > TU.hugGo || glued) && me.top > (tgt.sv || 0) * 1.1 ? tgt : null;
           var sol = tgt ? lead2(me, tgt, S, k) : null, R = reach2(S);
           var full = me.gems >= me.gemCap, gems = [];
           if (!full) I.gems.forEach(function(g) {
@@ -11205,13 +11240,15 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           aliens.slice().sort(function(p, q2) {
             return p.d - p.dps * 0.1 - q2.d + q2.dps * 0.1;
           }).slice(0, 8).forEach(function(a2) {
-            if (a2.d < 80) ths.push({ p: a2.tk, front: a2.K.front ? TU.front : 0, rad: a2.rad, w: Math.min(3, 0.4 + a2.dps / Math.max(60, pool) * 6), ram: !!a2.K.ram, hit: Math.min(3, 0.8 + a2.rad * 0.12) });
+            if (a2.d < 80) ths.push({ hug: a2 === hug, p: a2.tk, front: a2.K.front ? TU.front : 0, rad: a2.rad, w: Math.min(3, 0.4 + a2.dps / Math.max(60, pool) * 6), ram: !!a2.K.ram, hit: Math.min(3, 0.8 + a2.rad * 0.12) });
           });
           var nearBig = bigs.some(function(a2) {
             return a2.d < 90;
           });
-          var bgs = bigs.map(function(a2) {
-            return { p: a2.tk || null, r: Math.min(a2.reach + me.rad, reach2(S) + a2.rad * 0.4) - TU.edgeB, w: heavy(a2, life) * TU.far * (inBig ? TU.deep : 1), sv: (a2.sv || 0) * 60, w0: heavy(a2, life), id: a2.id, R: a2.reach + me.rad, x: wr(a2.x - me.x, half), y: wr(a2.y - me.y, half) };
+          var bgs = bigs.filter(function(a2) {
+            return a2 !== hug;
+          }).map(function(a2) {
+            return { p: a2.tk || null, r: Math.min(a2.reach + me.rad, reach2(S) + a2.rad * 0.4) - TU.edgeB, front: a2.K && a2.K.front && TU.hug ? 1 : 0, w: heavy(a2, life) * TU.far * (inBig ? TU.deep : 1), sv: (a2.sv || 0) * 60, w0: heavy(a2, life), id: a2.id, R: a2.reach + me.rad, x: wr(a2.x - me.x, half), y: wr(a2.y - me.y, half) };
           });
           var rams = [], ramIn = false;
           aliens.forEach(function(a2) {
@@ -11222,7 +11259,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               for (var z = 0; z < tk.length; z++) if (hy(tk[z].x - me.vx * z * STEP, tk[z].y - me.vy * z * STEP) < a2.rad + me.rad + 4) ramIn = true;
             }
           });
-          var bump = !!TU.bump && !near && hp > 0.6;
+          var bump = !!TU.bump && !near && hp > 0.6, shove = TU.shove < 1 && !!sweep && hp > TU.shoveHp;
           for (i = 0; i < I.rocks.length; i++) {
             rk = I.rocks[i];
             var rx = wr(rk.x - me.x, half), ry = wr(rk.y - me.y, half);
@@ -11265,12 +11302,14 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
                   var fc = (hx * Math.cos(tp.r) + hy2 * Math.sin(tp.r)) / Math.max(1, hy(hx, hy2));
                   tw *= 1 + T.front * (fc > 0 ? fc * fc * 0.6 : fc * 0.6);
                 }
-                if (dd < 1.5) cost += w * T.hit * 0.6;
+                if (T.hug) {
+                  if (fc > 0.5) cost += w * tw * TU.thr * 2 * Math.exp(-dd / TU.rng);
+                } else if (dd < 1.5) cost += w * T.hit * 0.6;
                 else cost += w * tw * (B.away ? TU.thrA : TU.thr) * Math.exp(-dd / ((T.ram ? 1.45 : 1) * TU.rng));
               }
               for (i = 0; i < bgs.length; i++) {
                 var bp = bgs[i].p ? bgs[i].p[j] : bgs[i], bd = hy(q.x - bp.x, q.y - bp.y);
-                if (bd < bgs[i].r) cost += w * bgs[i].w * (1 - bd / bgs[i].r);
+                if (bd < bgs[i].r) cost += w * bgs[i].w * (1 - bd / bgs[i].r) * (bgs[i].front && bp.r != null && (q.x - bp.x) * Math.cos(bp.r) + (q.y - bp.y) * Math.sin(bp.r) < 0 ? 0.15 : 1);
               }
               for (i = 0; i < rams.length; i++) {
                 if (hitB["r" + i]) continue;
@@ -11283,14 +11322,17 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               }
               for (i = 0; i < rks.length; i++) {
                 var K2 = rks[i], rd = hy(K2.x + K2.vx * j * STEP - q.x, K2.y + K2.vy * j * STEP - q.y) - K2.rad - me.rad;
-                if (rd < 1.5) cost += (bump && K2.rad < TU.bumpR ? TU.bump : 1) * w * (0.35 + TU.rockV * Math.min(2.5, hy(K2.vx - q.vx, K2.vy - q.vy) * K2.rad / 4)) * (shower ? TU.showerV : 1);
+                if (rd < 1.5) cost += (bump && K2.rad < TU.bumpR ? TU.bump : shove && K2.rad < 5 && hy(K2.vx, K2.vy) < 0.45 ? TU.shove : 1) * w * (0.35 + TU.rockV * Math.min(2.5, hy(K2.vx - q.vx, K2.vy - q.vy) * K2.rad / 4)) * (shower ? TU.showerV : 1);
                 else if (shower && rd < TU.pad) cost += w * TU.padC * (TU.pad - rd);
               }
               if (tgt) {
                 var fb2 = B.away || TU.turnB >= 1 || !tgt.K ? 1 : TU.turnB + (1 - TU.turnB) * Math.max(0, (tx0 * mvx + ty0 * mvy) / Math.max(1, hy(tx0, ty0)));
                 var gx = tx0 + tgt.vx * j * STEP - q.x, gy = ty0 + tgt.vy * j * STEP - q.y, gd = hy(gx, gy);
                 var out = (gd - keep) / keep;
-                if ((!B.away || mining) && keep > 0) cost += (grab ? TU.grabK : B.away ? 0.5 : 1) * w * 0.05 * Math.min(4, out > 0 ? out * out * 1.6 + out * 0.4 : out * out * 1.4);
+                if (hug) {
+                  var hp0 = hug.tk[j], bk2 = hug.rad + me.rad - 1.5;
+                  cost += w * TU.hugW * Math.min(60, hy(hp0.x - Math.cos(hp0.r) * bk2 - q.x, hp0.y - Math.sin(hp0.r) * bk2 - q.y));
+                } else if ((!B.away || mining) && keep > 0) cost += (grab ? TU.grabK : B.away ? 0.5 : 1) * w * 0.05 * Math.min(4, out > 0 ? out * out * 1.6 + out * 0.4 : out * out * 1.4);
                 if (loaded && j <= 10 && gd < R + (tgt.big ? Math.max(6, tgt.rad * 0.6) : 6)) {
                   var ne = Math.abs(sd(q.r, Math.atan2(gy, gx) + off));
                   var nw = (1 + TU.full * me.gen / me.genMax) * (B.away ? TU.kite : 1) * (tgt.K && tgt.K.ram ? TU.ramNose : 1) * fb2 * (inBig ? TU.bigNose : 1);
@@ -11300,7 +11342,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               }
               for (i = 0; i < gems.length; i++) if (!got[i] && hy(wr(gems[i].x - me.x, half) - q.x, wr(gems[i].y - me.y, half) - q.y) < me.rad + 2) {
                 got[i] = 1;
-                cost -= TU.gem * w * (0.12 + 0.035 * gems[i].v) * (B.away ? 0.5 : 1);
+                cost -= TU.gem * w * (0.12 + 0.035 * gems[i].v) * (B.away ? TU.gemA > 0 ? 1 : 0.5 : 1);
               }
               if (run && !over) {
                 var sx = q.x - px, sy = q.y - py, s2 = sx * sx + sy * sy, s1 = s2 > 0 ? Math.max(0, Math.min(1, ((gox - px) * sx + (goy - py) * sy) / s2)) : 0;
@@ -11328,6 +11370,11 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
               var mx = wr(mates[i].x - me.x, half) + (mates[i].vx || 0) * 40 - q.x, my = wr(mates[i].y - me.y, half) + (mates[i].vy || 0) * 40 - q.y, md = hy(mx, my);
               if (md < 14) cost += 0.02 * (14 - md);
             }
+            if (mates.length && I.left > 0 && TU.teamA) {
+              var mc = 1e9;
+              for (i = 0; i < mates.length; i++) mc = Math.min(mc, hy(wr(mates[i].x - me.x, half) - q.x, wr(mates[i].y - me.y, half) - q.y));
+              if (mc > 40) cost += TU.teamA * Math.min(80, mc - 40);
+            }
             if (gems.length && (!tgt || mining || tgt.d > 26 || B.away)) {
               for (i = 0; i < Math.min(3, gems.length); i++) if (!got[i]) cost += TU.pull * hy(wr(gems[i].x - me.x, half) - q.x, wr(gems[i].y - me.y, half) - q.y) / (i + 1) * (B.away ? TU.scoop : 1);
             }
@@ -11345,7 +11392,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           }
           var aim = pick.a, fire = false, whom = null;
           if (sol && Math.abs(sd(aim, sol.a)) < 0.3) aim = sol.a;
-          var spare = TU.spare && (clean || me.gen > me.genMax * TU.spare && !(tgt && tgt.K && tgt.d < R + 12));
+          var spare = TU.spare && !(I.left > 0 && !shower && TU.gemF) && (clean || me.gen > me.genMax * TU.spare && !(tgt && tgt.K && tgt.d < R + 12));
           aliens.concat(spare ? I.rocks : mining || sweep && rock ? [rock] : []).forEach(function(o) {
             if (fire || o.d > R + o.rad) return;
             var s = lead2(me, o, S, k);
@@ -11361,7 +11408,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           B.why = state === "FIGHT" ? tgt.K.name + " " + (1 + (tgt.lv || 0)) : state === "RECOVER" ? "shield " + Math.round(hp * 100) + "%, " + me.gems + " gems" : "";
           var doomed = least >= pool && least > 0, use = arm(B, I, { hp, near, doomed, fighting: state === "FIGHT" && !!whom });
           return {
-            pressed: inBig || shower || ghosts.length > 0,
+            risk: hp < TU.risk && near > 0,
             use: use ? { i: use.i, code: use.c, name: use.w.n } : null,
             aim,
             up: pick.up,
@@ -11404,6 +11451,12 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           if (o.next && o.gems >= o.cap) return { ship: 1 };
           var cost = 5 * o.tier, n = 0, i, s = nextStat(o.levels, o.tier);
           for (i = 0; i < 8; i++) n += o.levels[i] || 0;
+          if (o.next && !o.doomed && o.risk && o.tier >= TU.statT && o.gems >= cost && o.gems < o.cap * 0.85) {
+            for (var z = 1; z <= o.tier; z++) for (i = 0; i < 4; i++) {
+              var w = [0, 6, 3, 5][i];
+              if ((o.levels[w] || 0) < z) return { stat: w };
+            }
+          }
           if (o.next && !o.doomed) {
             if (o.tier < TU.statT || o.wave < 2 || n >= TU.statN || o.gems < cost + TU.statRes * (o.tier > 4 ? 3 : 1) || o.gems > TU.statF * o.cap) return null;
             var L = TU.early1, most = Math.min(Math.ceil(TU.statN / 2), o.tier);
@@ -11844,7 +11897,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         }
         IV.next = next;
         var P = upgradePanel(g, hudOf(g));
-        var buy = InvCore.spend(IV.B, { next, gems, cap, tier, levels: lv, wave: IV.wave, doomed });
+        var buy = InvCore.spend(IV.B, { next, gems, cap, tier, levels: lv, wave: IV.wave, doomed, risk: IV.out && IV.out.risk });
         if (next && !(doomed && gems < cap) && !(buy && buy.stat != null)) {
           if (gems < cap || g.mode.shipCanUpgrade && g.mode.shipCanUpgrade() === false || !P) return;
           var b = P.buttons.filter(function(x) {
