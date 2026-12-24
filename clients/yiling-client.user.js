@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Yiling Client
 // @namespace    yiling
-// @version      2.8.8
+// @version      2.8.9
 // @description  Starblast.io client: smoother frames, FOV zoom and wide view, full map radar with names, big radar, ESP, Aim Assist, Dodge Assist, Duel Pilot, combat hotkeys, auto upgrade, allies & enemies marks, low-poly gems and asteroids. \ opens the settings (with a guide).
 // @match        https://starblast.io/*
 // @run-at       document-start
@@ -1611,7 +1611,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
     FXV[fk] = !CORE.off && (fv == null ? FX[fk].def : fv) === "1";
   }
   FXV.lightfx = LS("effets") === "0";
-  window.__studio = { version: "2.8.8", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
+  window.__studio = { version: "2.8.9", off: CORE.off, verify: CORE.verify, stats: CORE.stats, gov: GV, fx: CORE.fx, fxOn: FXV };
   var OL = new WeakMap(), OLS = [];
   CORE.whenClass(function(p) {
     return typeof p.getInstance === "function" && /new THREE\.Mesh\(this\.[\w$]+,/.test(String(p.getInstance));
@@ -2288,11 +2288,53 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           if (sl >= 48 && st === 0) _synShipStatus(b.subarray(sy, sy + sl));
           else if (st === 100 || st === 101 || st === 103) _synCombat(b.subarray(sy, sy + sl));
           else if (st === 206 && window.__synInvWave) window.__synInvWave(b.subarray(sy, sy + sl));
+          else if (st === 200 || st === 201) radarContacts(b.subarray(sy, sy + sl));
         }
         sy += sl;
       }
     }
-    if (b[0] !== 200 && b[0] !== 201 || b.length < 10) return;
+    if (b[0] === 200 || b[0] === 201) radarContacts(b);
+  }
+  var radarLog = [];
+  window.__radarCheck = function() {
+    var now = Date.now(), L = radarLog.filter(function(p) {
+      return now - p.t < 2e4;
+    }), last = L[L.length - 1], me = window.__synMyShipId;
+    if (!last) return "RADAR CHECK: the server has sent no player list in the last 20 s.";
+    var near = 0, far = 0, moved = 0, zero = 0, alive = 0;
+    last.s.forEach(function(q) {
+      if (q[0] === me || !q[3]) return;
+      alive++;
+      var st = _synStat[q[0]];
+      if (st && now - st.ts < 1500) {
+        near++;
+        return;
+      }
+      if (q[1] === 0 && q[2] === 0) {
+        zero++;
+        return;
+      }
+      far++;
+      if (L.some(function(p) {
+        return p.s.some(function(o) {
+          return o[0] === q[0] && (o[1] !== q[1] || o[2] !== q[2]);
+        });
+      })) moved++;
+    });
+    return "RADAR CHECK (message " + last.op + ", " + L.length + " lists in 20 s): " + alive + " other players alive; " + near + " near you; " + far + " far away with a place, " + moved + " of them moving; " + zero + " far away with their place blanked (0,0).";
+  };
+  function radarContacts(b) {
+    if (b.length < 10) return;
+    try {
+      var rl = [], rn = Math.min(b[1], Math.floor((b.length - 2) / 8));
+      for (var ri = 0; ri < rn; ri++) {
+        var ro = 2 + 8 * ri;
+        rl.push([b[ro], b[ro + 1], b[ro + 2], b[ro + 3] & 1]);
+      }
+      radarLog.push({ t: Date.now(), op: b[0], s: rl });
+      while (radarLog.length > 60) radarLog.shift();
+    } catch (e) {
+    }
     var count = b[1];
     if (count < 1) return;
     var recSize = Math.floor((b.length - 2) / count);
@@ -12964,6 +13006,20 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         value: 4
       };
       var patchedShader = false;
+      function zoomed(vs) {
+        var sm = vs.match(/(\w+)\.xy\s*\*=\s*([\d.]+)\s*;/), V = sm && sm[1];
+        if (!sm || vs.indexOf("clamp(" + V + ".xy") < 0) return null;
+        return "uniform float uRadarZoom;\n" + vs.replace(new RegExp(V + "\\.xy\\s*\\*=\\s*[\\d.]+\\s*;"), V + ".xy *= uRadarZoom;").replace(new RegExp("clamp\\(" + V + "\\.xy,-\\.?\\d*\\.?\\d+,\\.?\\d*\\.?\\d+\\)"), "clamp(" + V + ".xy,-.999,.999)");
+      }
+      function mend(g) {
+        var h = g.display && g.display.screen && g.display.screen[GN.hud], rd = h && h[GN.radar], m = rd && rd[GN.dots] && rd[GN.dots].material;
+        if (!m || !m.vertexShader || m.uniforms && m.uniforms.uRadarZoom) return;
+        var z = zoomed(m.vertexShader);
+        if (!z) return;
+        m.uniforms.uRadarZoom = window.__AEGIS_RADAR_UNIFORM__;
+        m.vertexShader = z;
+        m.needsUpdate = true;
+      }
       function patchShader() {
         if (patchedShader || !window.THREE || !window.THREE.ShaderMaterial) return false;
         if (window.THREE.ShaderMaterial.__aegisRadarZoom) {
@@ -12974,12 +13030,9 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
         function Patched(params) {
           try {
             if (params && params.vertexShader) {
-              var vs = params.vertexShader;
-              var sm = vs.match(/(\w+)\.xy\s*\*=\s*([\d.]+)\s*;/);
-              var hasClamp = sm && vs.indexOf("clamp(" + sm[1] + ".xy") >= 0;
-              if (sm && hasClamp) {
-                var V = sm[1];
-                params.vertexShader = "uniform float uRadarZoom;\n" + vs.replace(new RegExp(V + "\\.xy\\s*\\*=\\s*[\\d.]+\\s*;"), V + ".xy *= uRadarZoom;").replace(new RegExp("clamp\\(" + V + "\\.xy,-\\.?\\d*\\.?\\d+,\\.?\\d*\\.?\\d+\\)"), "clamp(" + V + ".xy,-.999,.999)");
+              var z = zoomed(params.vertexShader);
+              if (z) {
+                params.vertexShader = z;
                 params.uniforms = params.uniforms || {};
                 params.uniforms.uRadarZoom = window.__AEGIS_RADAR_UNIFORM__;
               }
@@ -13049,6 +13102,7 @@ window.__perfCoreCfg = { keys: { off: "STUDIO_off", verify: "STUDIO_verify", nov
           var eff = featOn("radarzoom") ? TARGET : NATIVE;
           window.__AEGIS_RADAR_UNIFORM__.value = eff;
           g.mode.radar_zoom = eff;
+          mend(g);
           if (eff !== _lastAppliedZoom) {
             var bg = findRadarBackground(g);
             if (bg && bg.texture) {

@@ -5,7 +5,7 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.8.8 (the app: 1.7.8, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.8.9 (the app: 1.7.9, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
@@ -78,6 +78,15 @@ Starblast's Christmas release rebuilt the game: three.js r187 now ships inline i
 
 ### 2.6.5 (app 1.5.5): the 2026-12-23 release
 - Names scrambled again; 26 client names mapped with `tools/remap-names.js` (scene `CS0n4r` -> `CxMl8z`, world `h5bGDM` -> `NE6VqU`, player ship `Y5OEvW` -> `kGRXJ5`), `index.js` updated. Nothing else needed.
+
+### 2.8.9 (app 1.7.9): the radar after the 2026-12-24 game update
+Reported: in Survival the full map radar is zoomed out, but players outside the render range are missing.
+- **The game's update** (compared token by token with the page in the repo, names aside): the only new thing is `BotCheck`, a Cloudflare Turnstile check when joining (`turnstile` message, in answer to the server's challenge). The radar's reading (200, 201) and drawing are the same. All 27 names are found on the new page. So far players missing means, most likely, that the server doesn't send them; not proven from here.
+- **`__radarCheck()`** in the console (F12) in a game: what the server's player lists held in the last 20 s (near, far with a place, moving, blanked to 0,0).
+- 200 / 201 inside a 255 bundle is read too (the game reads those; the client didn't).
+- `mend`: dots made before the client's shader patch got in are patched in place (zoomed background, dots at the old zoom).
+- The bot check isn't answered or got round by the client: the game's own code deals with it. Wingmen are separate joins, so it may refuse them.
+- `index.js` is still the page from before this update; the tests ran on both (`GAME=<page>`).
 
 ### 2.8.8 (app 1.7.8): a dead boss's gems, behind the Hirsute for real, the owner's path
 Recording (2026-12-24 13:47, 2.8.7, waves 1-5, 23 minutes, 3 deaths in wave 5; one Hirsute killed from behind).
