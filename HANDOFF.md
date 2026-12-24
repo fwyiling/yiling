@@ -1,14 +1,3 @@
-# 2.8.10: the radar check counts players marked off
-
-A Survival report (message 200, before Survival starts) listed 5 far players with
-places, 4 moving, while the user sees none on the radar and says every client has it.
-Not reproduced: with far-only players the dots draw on the saved and the updated game,
-for 200 and 201. `__radarCheck()` skipped players whose alive bit is off (the game draws
-no dot for them); it now counts them, how many have a place, the list's length, and
-whether Survival has started (201). Cause still open.
-Testing: the mock page lacks the FontAwesome font, and the ship dots are FontAwesome
-glyphs, so without loading that font no ship dot shows, client or not.
-
 # Syndicate Studio: handoff
 
 Studio is a Starblast (starblast.io) client. It shows the game with less work
@@ -16,7 +5,7 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.8.9 (the app: 1.7.9, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.8.10 (the app: 1.7.10, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
@@ -89,6 +78,17 @@ Starblast's Christmas release rebuilt the game: three.js r187 now ships inline i
 
 ### 2.6.5 (app 1.5.5): the 2026-12-23 release
 - Names scrambled again; 26 client names mapped with `tools/remap-names.js` (scene `CS0n4r` -> `CxMl8z`, world `h5bGDM` -> `NE6VqU`, player ship `Y5OEvW` -> `kGRXJ5`), `index.js` updated. Nothing else needed.
+
+### 2.8.10 (app 1.7.10): the radar check counts players marked off
+
+A Survival report (message 200, before Survival starts) listed 5 far players with
+places, 4 moving, while the user sees none on the radar and says every client has it.
+Not reproduced: with far-only players the dots draw on the saved and the updated game,
+for 200 and 201. `__radarCheck()` skipped players whose alive bit is off (the game draws
+no dot for them); it now counts them, how many have a place, the list's length, and
+whether Survival has started (201). Cause still open.
+Testing: the mock page lacks the FontAwesome font, and the ship dots are FontAwesome
+glyphs, so without loading that font no ship dot shows, client or not.
 
 ### 2.8.9 (app 1.7.9): the radar after the 2026-12-24 game update
 Reported: in Survival the full map radar is zoomed out, but players outside the render range are missing.
