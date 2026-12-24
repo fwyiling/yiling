@@ -5,7 +5,7 @@ for the GPU, a governor that stops FPS drops and optional lighter effects, and
 carries features ported from the Syndicate client (each on its own switch in
 the `\` panel). It ships two ways: a userscript (Tampermonkey) and a Windows
 app (Tauri 2) that loads starblast.io with the client built in, its icon the
-starblast.io logo. Current version: 2.8.10 (the app: 1.7.10, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
+starblast.io logo. Current version: 2.8.11 (the app: 1.7.11, on the game's own three.js r187 (the Mac .dmg stays at 1.4.1), also as a Mac .dmg built once by `.github/workflows/build-studio-mac.yml` (universal, unsigned; runs when that file changes or by hand); the r187 app: 1.0.2, no longer built).
 
 This repository (github.com/fwyiling/yiling, branch
 claude/laughing-noether-4c3asv) keeps the layout of the original source: the
@@ -78,6 +78,14 @@ Starblast's Christmas release rebuilt the game: three.js r187 now ships inline i
 
 ### 2.6.5 (app 1.5.5): the 2026-12-23 release
 - Names scrambled again; 26 client names mapped with `tools/remap-names.js` (scene `CS0n4r` -> `CxMl8z`, world `h5bGDM` -> `NE6VqU`, player ship `Y5OEvW` -> `kGRXJ5`), `index.js` updated. Nothing else needed.
+
+### 2.8.11 (app 1.7.11): meet before wave 5, live off the gems knocked out
+Recording (2026-12-24 15:47, 2.8.9, wave 5, 2 deaths): alone (mates 60-120 off) into six purple Chickens, 291 life gone in 4 s; later at 0-7% shield with 81 gems within 60 that it left lying.
+- **Measured:** 98% of the gems a hit takes lie about at once (lumps ~5, thrown at 6-10 a second), can be eaten again after exactly 1 s, last 10 s. It had back 15 of 549 (188 of 572 in the 13:47 one).
+- **Simulator:** `sim.js` spills those gems now (it used to delete them) and flies a squad (`TEAM=3`, `o.team`). New: `crowd.js` (one wave, squad), `rescue.js` (outnumbered, shield gone), `eve.js` (end of wave 4 into wave 5).
+- **Pilot:** `REGROUP` from the end of wave 4 on: at 28 rocks left, and before going to the aliens, the squad meets (25 s at most), clears the last rocks together, picks targets near its middle (`meet meetN teamT teamD teamR shareG teamW`). With the shield gone it fetches loose gems at any shield, but only those the aliens leave free (`peril`, `salv safeM poor`), and stays near them (`field`).
+- **Unseen seeds, old / new, first 90 s of wave 5, 48 ship-runs each:** apart at the start ~80 / ~27, deaths a ship .42 / .21, kills 61 / 62; wave 5 comes ~40 s later. Alone and outnumbered (`rescue.js`): twice the gems had back, deaths the same.
+- Tried, no good: going back for all gems (83% dead against 35%), more shooting while falling back, breaking off sooner, more room to rocks at low life (`rockL`, left at 0). Once the wave has scattered the squad, it's no better than before. Not flown live.
 
 ### 2.8.10 (app 1.7.10): the radar check counts players marked off
 
